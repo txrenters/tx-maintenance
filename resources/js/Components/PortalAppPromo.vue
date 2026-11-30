@@ -51,7 +51,8 @@ const videos = computed(() =>
 <template>
     <div
         v-if="stores.length"
-        class="overflow-hidden rounded-lg border bg-card text-card-foreground shadow-sm"
+        id="portal-app-promo"
+        class="scroll-mt-4 overflow-hidden rounded-lg border bg-card text-card-foreground shadow-sm"
     >
         <div class="flex flex-col gap-4 p-5 sm:flex-row sm:items-center sm:justify-between">
             <div class="flex min-w-0 items-start gap-3">

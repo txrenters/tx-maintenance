@@ -515,7 +515,11 @@ watch(photoFilters, (filters) => {
             >
                 <!-- Left column: branded header + request details -->
                 <div class="rounded-lg border bg-card text-card-foreground shadow-sm overflow-hidden">
-                    <BrandHeader :is-dark="isDark" @toggle-theme="toggleTheme" />
+                    <BrandHeader
+                        :is-dark="isDark"
+                        :show-app-badge="Boolean(clientApp?.app_store_url || clientApp?.play_store_url)"
+                        @toggle-theme="toggleTheme"
+                    />
 
                     <!-- Tighter gutters on a small phone, roomier once there
                          is width for it. -->
