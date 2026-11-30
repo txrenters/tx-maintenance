@@ -323,7 +323,7 @@ const details = computed(() =>
 // so the tabs don't reshuffle as new photos arrive, and a source with nothing
 // in it never gets a tab.
 const photoFilters = computed(() => {
-    const order = ["From you", "From your coordinator"];
+    const order = ["From you", "On your request", "From your coordinator"];
 
     const available = order
         .filter((label) => props.attachments.some((a) => a.source === label))

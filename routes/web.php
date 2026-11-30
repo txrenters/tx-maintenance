@@ -442,6 +442,7 @@ Route::middleware(['tenant.portal', 'throttle:60,1'])->prefix('tenant-portal/{to
     Route::get('/', [TenantPortalController::class, 'show'])->name('tenant.portal.show');
     Route::post('/message', [TenantPortalController::class, 'sendMessage'])->name('tenant.portal.message');
     Route::post('/attachments', [TenantPortalController::class, 'uploadAttachments'])->name('tenant.portal.attachments');
+    Route::get('/documents/{document}', [TenantPortalController::class, 'document'])->whereNumber('document')->name('tenant.portal.document');
     Route::post('/messages/read', [TenantPortalController::class, 'markMessagesRead'])->name('tenant.portal.messages.read');
     // Opening a new work order costs several PropertyWare round trips, so this
     // one is throttled harder than the rest of the portal.
