@@ -56,11 +56,12 @@ const videos = computed(() =>
     >
         <div class="flex flex-col gap-4 p-5 sm:flex-row sm:items-center sm:justify-between">
             <div class="flex min-w-0 items-start gap-3">
-                <span
-                    class="relative flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border bg-white shadow-sm"
-                    aria-hidden="true"
-                >
-                    <img src="/tx-app-mark.png" alt="" class="h-7 w-7 object-contain" />
+                <span class="relative h-11 w-11 shrink-0" aria-hidden="true">
+                    <img
+                        src="/tx-app-icon.png"
+                        alt=""
+                        class="h-11 w-11 rounded-xl border object-cover shadow-sm"
+                    />
                     <span
                         class="absolute -bottom-1.5 -right-1.5 flex h-[18px] w-[18px] items-center justify-center rounded-full bg-primary text-primary-foreground ring-2 ring-card"
                     >
