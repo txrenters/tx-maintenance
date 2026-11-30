@@ -56,10 +56,15 @@ const videos = computed(() =>
         <div class="flex flex-col gap-4 p-5 sm:flex-row sm:items-center sm:justify-between">
             <div class="flex min-w-0 items-start gap-3">
                 <span
-                    class="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary"
+                    class="relative flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border bg-white shadow-sm"
                     aria-hidden="true"
                 >
-                    <Smartphone class="h-5 w-5" />
+                    <img src="/tx-app-mark.png" alt="" class="h-7 w-7 object-contain" />
+                    <span
+                        class="absolute -bottom-1.5 -right-1.5 flex h-[18px] w-[18px] items-center justify-center rounded-full bg-primary text-primary-foreground ring-2 ring-card"
+                    >
+                        <Smartphone class="h-2.5 w-2.5" />
+                    </span>
                 </span>
                 <div class="min-w-0">
                     <p class="text-sm font-semibold">Get the TexasRenters app</p>
