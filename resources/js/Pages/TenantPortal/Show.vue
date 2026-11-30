@@ -323,7 +323,7 @@ const details = computed(() =>
 // so the tabs don't reshuffle as new photos arrive, and a source with nothing
 // in it never gets a tab.
 const photoFilters = computed(() => {
-    const order = ["From you", "From your coordinator"];
+    const order = ["From you", "On your request", "From your coordinator"];
 
     const available = order
         .filter((label) => props.attachments.some((a) => a.source === label))
@@ -387,7 +387,11 @@ watch(photoFilters, (filters) => {
             >
                 <!-- Left column: branded header + request details -->
                 <div class="rounded-lg border bg-card text-card-foreground shadow-sm overflow-hidden">
-                    <BrandHeader :is-dark="isDark" @toggle-theme="toggleTheme" />
+                    <BrandHeader
+                        :is-dark="isDark"
+                        :show-app-badge="Boolean(clientApp?.app_store_url || clientApp?.play_store_url)"
+                        @toggle-theme="toggleTheme"
+                    />
 
                     <div class="p-5">
                     <div class="flex items-center justify-between mb-2">

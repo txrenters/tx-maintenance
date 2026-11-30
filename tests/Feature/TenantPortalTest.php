@@ -14,12 +14,15 @@ use App\Models\TenantUploadToken;
 use App\Models\User;
 use App\Models\Vendor;
 use App\Models\WorkOrder;
+use App\Models\WorkOrderDocuments;
+use App\Services\PropertyWareService;
 use App\Services\TenantPortalLinkService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Storage;
 use Inertia\Testing\AssertableInertia as Assert;
+use Mockery\MockInterface;
 use Tests\TestCase;
 
 class TenantPortalTest extends TestCase
@@ -394,6 +397,118 @@ class TenantPortalTest extends TestCase
                 ->has('attachments', 1)
                 ->where('attachments.0.title', 'Tenant photo')
                 ->where('attachments.0.source', 'From you'));
+    }
+
+    /**
+     * A PropertyWare-synced document, shaped like the rows on WO #44840: the
+     * tenant's own phone photos, which PropertyWare labels image/jpg and
+     * credits to a PropertyWare user id rather than an email.
+     *
+     * @param  array<string, mixed>  $overrides
+     */
+    private function pwDocument(WorkOrder $workOrder, array $overrides = []): WorkOrderDocuments
+    {
+        return WorkOrderDocuments::query()->create(array_merge([
+            'work_order_id' => $workOrder->id,
+            'propertyware_id' => 8883011736,
+            'created_by_id' => 'ad3e731e',
+            'file_name' => 'E81FDB43-A0F4-4205-AE59-C6B285DD0185.jpg',
+            'file_type' => 'image/jpg',
+            'is_private' => false,
+            'is_publish_to_tenant_portal' => true,
+        ], $overrides));
+    }
+
+    public function test_the_gallery_shows_propertyware_photos_published_to_the_tenant(): void
+    {
+        $tenant = $this->makeTenant();
+        $workOrder = $this->makeWorkOrder($tenant);
+        $token = $this->makeToken($workOrder);
+
+        $tenantPhoto = $this->pwDocument($workOrder);
+        $staffPhoto = $this->pwDocument($workOrder, [
+            'propertyware_id' => 8883142800,
+            'created_by_id' => 'md@texasrenters.com',
+            'file_name' => 'Kitchen.jpg',
+        ]);
+
+        $this->get(route('tenant.portal.show', $token->token))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->has('attachments', 2)
+                ->where('attachments', fn ($attachments) => collect($attachments)->pluck('source', 'id')->sortKeys()->all() === collect([
+                    'document-'.$tenantPhoto->id => 'On your request',
+                    'document-'.$staffPhoto->id => 'From your coordinator',
+                ])->sortKeys()->all())
+                ->where('attachments.0.is_image', true)
+                ->where('attachments', fn ($attachments) => collect($attachments)->pluck('url')->contains(
+                    route('tenant.portal.document', ['token' => $token->token, 'document' => $tenantPhoto->id])
+                )));
+    }
+
+    public function test_the_gallery_leaves_out_propertyware_files_not_meant_for_the_tenant(): void
+    {
+        $tenant = $this->makeTenant();
+        $workOrder = $this->makeWorkOrder($tenant);
+        $token = $this->makeToken($workOrder);
+
+        $this->pwDocument($workOrder, ['is_publish_to_tenant_portal' => false, 'file_name' => 'Unpublished.jpg']);
+        $this->pwDocument($workOrder, ['is_private' => true, 'file_name' => 'Private.jpg']);
+        $this->pwDocument($workOrder, [
+            'file_name' => 'Work Order Information.pdf',
+            'file_type' => 'application/pdf',
+            'created_by_id' => 'md@texasrenters.com',
+        ]);
+        $this->pwDocument($workOrder, ['file_name' => 'THMP_E81FDB43.jpg']);
+        $this->pwDocument(WorkOrder::factory()->create(), ['file_name' => 'OtherWorkOrder.jpg']);
+
+        $this->get(route('tenant.portal.show', $token->token))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page->has('attachments', 0));
+    }
+
+    public function test_a_published_propertyware_photo_streams_through_the_portal(): void
+    {
+        $workOrder = $this->makeWorkOrder($this->makeTenant());
+        $token = $this->makeToken($workOrder);
+        $document = $this->pwDocument($workOrder);
+
+        $this->mock(PropertyWareService::class, function (MockInterface $mock) {
+            $mock->shouldReceive('downloadDocument')
+                ->once()
+                ->with(8883011736)
+                ->andReturn(['content' => 'jpeg-bytes', 'mime' => 'image/jpeg']);
+        });
+
+        $this->get(route('tenant.portal.document', ['token' => $token->token, 'document' => $document->id]))
+            ->assertOk()
+            ->assertHeader('Content-Type', 'image/jpeg')
+            ->assertHeader('X-Content-Type-Options', 'nosniff')
+            ->assertSee('jpeg-bytes', false);
+    }
+
+    public function test_the_portal_refuses_propertyware_files_not_meant_for_the_tenant(): void
+    {
+        $workOrder = $this->makeWorkOrder($this->makeTenant());
+        $token = $this->makeToken($workOrder);
+
+        $refused = [
+            $this->pwDocument($workOrder, ['is_publish_to_tenant_portal' => false]),
+            $this->pwDocument($workOrder, ['is_private' => true]),
+            $this->pwDocument($workOrder, ['file_name' => 'Work Order Information.pdf', 'file_type' => 'application/pdf']),
+            // Another work order's photo, asked for with this tenant's token.
+            $this->pwDocument(WorkOrder::factory()->create()),
+        ];
+
+        $this->mock(PropertyWareService::class, fn (MockInterface $mock) => $mock->shouldNotReceive('downloadDocument'));
+
+        foreach ($refused as $document) {
+            $this->get(route('tenant.portal.document', ['token' => $token->token, 'document' => $document->id]))
+                ->assertNotFound();
+        }
+
+        $this->get(route('tenant.portal.document', ['token' => 'not-a-token', 'document' => $refused[0]->id]))
+            ->assertNotFound();
     }
 
     public function test_a_tenant_can_message_their_coordinator(): void

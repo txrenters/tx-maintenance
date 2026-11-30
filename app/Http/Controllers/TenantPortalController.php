@@ -9,11 +9,13 @@ use App\Models\Conversation;
 use App\Models\ConversationMedia;
 use App\Models\TenantUploadToken;
 use App\Models\WorkOrder;
+use App\Models\WorkOrderDocuments;
 use App\Rules\UploadedMediaFile;
 use App\Services\ChatbotHub;
 use App\Services\TenantEasyFixService;
 use App\Services\TenantPhotoMirrorService;
 use App\Services\TenantRequestIntakeService;
+use App\Services\WorkOrderDocumentResponder;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Cache;
@@ -37,6 +39,9 @@ class TenantPortalController extends Controller
     private const SOURCE_TENANT = 'From you';
 
     private const SOURCE_COORDINATOR = 'From your coordinator';
+
+    /** PropertyWare photos of the request not added by our staff. */
+    private const SOURCE_REQUEST = 'On your request';
 
     public function show(Request $request)
     {
@@ -83,6 +88,8 @@ class TenantPortalController extends Controller
             })
             ->latest()
             ->get(['id', 'title', 'type', 'filename', 'filetype', 'uploaded_via_tenant_portal', 'created_at']);
+
+        $documents = $this->publishedDocuments($workOrder);
 
         $isHoa = $uploadToken->purpose === TenantUploadToken::PURPOSE_HOA_VIOLATION;
 
@@ -144,8 +151,47 @@ class TenantPortalController extends Controller
                 'created_at' => $message->created_at,
                 'media' => $message->media->map(fn (ConversationMedia $media) => $this->mediaPayload($media))->values(),
             ])->values(),
-            'attachments' => $this->gallery($attachments, $messages, $tenantDigits),
+            'attachments' => $this->gallery($attachments, $documents, $messages, $tenantDigits, $uploadToken->token),
         ]);
+    }
+
+    /**
+     * Stream one PropertyWare photo of this work order. Only a photo the
+     * gallery lists can be fetched: it must belong to the token's work order
+     * and be published to the tenant portal in PropertyWare.
+     */
+    public function document(Request $request, string $token, int $document, WorkOrderDocumentResponder $responder)
+    {
+        /** @var WorkOrder $workOrder */
+        $workOrder = $request->attributes->get('portal_work_order');
+
+        $workOrderDocument = $this->publishedDocuments($workOrder)->firstWhere('id', $document);
+
+        abort_if($workOrderDocument === null, 404);
+
+        return $responder->respond($workOrderDocument);
+    }
+
+    /**
+     * The PropertyWare documents of a work order a tenant may see: photos
+     * PropertyWare publishes to the tenant portal and does not mark private.
+     * Photos only, since a published PDF such as "Work Order Information" can
+     * carry office notes. PropertyWare's "THMP_" thumbnails are previews of
+     * another document and are left out.
+     *
+     * @return Collection<int, WorkOrderDocuments>
+     */
+    private function publishedDocuments(WorkOrder $workOrder): Collection
+    {
+        return WorkOrderDocuments::query()
+            ->where('work_order_id', $workOrder->id)
+            ->where('is_publish_to_tenant_portal', true)
+            ->where(fn ($query) => $query->where('is_private', false)->orWhereNull('is_private'))
+            ->latest()
+            ->get(['id', 'propertyware_id', 'file_name', 'file_type', 'created_by_id', 'rotation', 'created_at'])
+            ->filter(fn (WorkOrderDocuments $document): bool => $this->looksLikeImage($document->file_type, $document->file_name)
+                && ! WorkOrderDocuments::isThumbnailFileName($document->file_name))
+            ->values();
     }
 
     /**
@@ -155,10 +201,11 @@ class TenantPortalController extends Controller
      * deliberately excluded.
      *
      * @param  Collection<int, Attachments>  $attachments
+     * @param  Collection<int, WorkOrderDocuments>  $documents
      * @param  Collection<int, Conversation>  $tenantMessages
      * @return Collection<int, array<string, mixed>>
      */
-    private function gallery(Collection $attachments, Collection $tenantMessages, ?string $tenantDigits): Collection
+    private function gallery(Collection $attachments, Collection $documents, Collection $tenantMessages, ?string $tenantDigits, string $token): Collection
     {
         $fromAttachments = $attachments->map(fn (Attachments $a) => [
             'id' => 'attachment-'.$a->id,
@@ -186,7 +233,23 @@ class TenantPortalController extends Controller
             ]
         ));
 
+        // PropertyWare names its staff by email; anyone else (the tenant's own
+        // PropertyWare upload, most often) is not labelled as the coordinator.
+        $fromDocuments = $documents->map(fn (WorkOrderDocuments $document) => [
+            'id' => 'document-'.$document->id,
+            'title' => $document->file_name ?: 'Photo',
+            'type' => null,
+            'source' => str_contains((string) $document->created_by_id, '@')
+                ? self::SOURCE_COORDINATOR
+                : self::SOURCE_REQUEST,
+            'url' => route('tenant.portal.document', ['token' => $token, 'document' => $document->id]),
+            'is_image' => true,
+            'is_video' => false,
+            'created_at' => $document->created_at,
+        ]);
+
         return $fromAttachments
+            ->concat($fromDocuments)
             ->concat($fromMessages)
             ->sortByDesc('created_at')
             ->values();

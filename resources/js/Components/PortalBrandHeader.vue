@@ -1,5 +1,5 @@
 <script setup>
-import { Sun, Moon } from "lucide-vue-next";
+import { Sun, Moon, Sparkles } from "lucide-vue-next";
 
 /**
  * The branded band that sits at the top of a portal's first card, matching the
@@ -9,12 +9,22 @@ import { Sun, Moon } from "lucide-vue-next";
  *
  * The logo keeps a white plate in dark mode because the wordmark is dark navy
  * and would otherwise disappear.
+ *
+ * `showAppBadge` adds a "New app" pill opposite the theme button that scrolls
+ * to the page's "Get the TexasRenters app" card (PortalAppPromo).
  */
 defineProps({
     isDark: { type: Boolean, default: false },
+    showAppBadge: { type: Boolean, default: false },
 });
 
 defineEmits(["toggle-theme"]);
+
+const scrollToAppCard = () => {
+    document
+        .getElementById("portal-app-promo")
+        ?.scrollIntoView({ behavior: "smooth", block: "center" });
+};
 </script>
 
 <template>
@@ -28,6 +38,16 @@ defineEmits(["toggle-theme"]);
                 class="h-7 w-auto sm:h-9"
             />
         </span>
+        <button
+            v-if="showAppBadge"
+            type="button"
+            title="Get the new TexasRenters app"
+            class="absolute left-2 top-2 sm:left-3 sm:top-3 inline-flex min-h-9 items-center gap-1 rounded-full border border-[#6cbf3f]/50 bg-[#6cbf3f]/10 px-2.5 text-[11px] font-semibold text-[#3f8a1c] shadow-sm transition-colors hover:bg-[#6cbf3f]/20 dark:text-[#8fd96a]"
+            @click="scrollToAppCard"
+        >
+            <Sparkles class="h-3.5 w-3.5" aria-hidden="true" />
+            <span class="max-[359px]:sr-only">New app</span>
+        </button>
         <button
             type="button"
             :title="isDark ? 'Switch to light mode' : 'Switch to dark mode'"
