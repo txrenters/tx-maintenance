@@ -39,7 +39,19 @@ const messageBody = ref("");
 const composer = ref(null);
 const refSuffix = computed(() => {
     const workOrderNo = props.workOrder?.work_order_no;
-    return workOrderNo ? ` (Ref: WO#${workOrderNo})` : "";
+    if (!workOrderNo) return "";
+
+    // Same footer as the owner tab: the property address follows the number.
+    // Replies are still routed by the "Ref: WO#<number>" part alone.
+    const address = (
+        props.workOrder?.building?.address ||
+        props.workOrder?.building?.name ||
+        ""
+    ).trim();
+
+    return address
+        ? ` (Ref: WO#${workOrderNo} - ${address})`
+        : ` (Ref: WO#${workOrderNo})`;
 });
 const selectedTenant = ref("");
 const tenant_phone_number = ref("");
