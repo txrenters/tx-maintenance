@@ -40,9 +40,23 @@ const { toast } = useToast();
 
 const messageBody = ref("");
 const composer = ref(null);
+const propertyAddress = computed(() =>
+    (
+        props.workOrder?.building?.address ||
+        props.workOrder?.building?.name ||
+        ""
+    ).trim()
+);
 const refSuffix = computed(() => {
     const workOrderNo = props.workOrder?.work_order_no;
-    return workOrderNo ? ` (Ref: WO#${workOrderNo})` : "";
+    if (!workOrderNo) return "";
+
+    // An owner with several properties cannot tell which one a bare number
+    // means, so the address follows it. Replies are still routed by the
+    // "Ref: WO#<number>" part alone.
+    return propertyAddress.value
+        ? ` (Ref: WO#${workOrderNo} - ${propertyAddress.value})`
+        : ` (Ref: WO#${workOrderNo})`;
 });
 const selectedOwner = ref("");
 const owner_phone_number = ref("");
@@ -217,12 +231,9 @@ const insertAppointmentTemplate = async () => {
         }
 
         const when = formatAppointment(schedule);
-        const address = (
-            props.workOrder?.building?.address ||
-            props.workOrder?.building?.name ||
-            ""
-        ).trim();
-        const property = address ? ` at ${address}` : "";
+        const property = propertyAddress.value
+            ? ` at ${propertyAddress.value}`
+            : "";
 
         composer.value?.insert(
             [
