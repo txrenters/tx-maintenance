@@ -104,6 +104,24 @@ class InboundSmsThreadRoutingTest extends TestCase
         $this->assertSame($referenced->id, (int) $this->storedMessage('SM_route_2')->work_order_id);
     }
 
+    public function test_a_ref_footer_carrying_the_property_address_still_routes_by_its_number(): void
+    {
+        // The owner tab writes the address after the number; its house number
+        // must not be read as the reference.
+        $referenced = $this->seedWorkOrder();
+        $newer = $this->seedWorkOrder();
+
+        $this->seedOutbound($referenced, 'tenant', self::TENANT_PHONE, now()->subHours(2));
+        $this->seedOutbound($newer, 'tenant', self::TENANT_PHONE, now()->subMinutes(10));
+
+        $this->postInbound(
+            "Yes that works (Ref: WO#{$referenced->work_order_no} - {$newer->work_order_no} Rocky Trail Dr, Houston, TX 77084)",
+            'SM_route_2b'
+        )->assertNoContent();
+
+        $this->assertSame($referenced->id, (int) $this->storedMessage('SM_route_2b')->work_order_id);
+    }
+
     public function test_ref_matching_tolerates_case_and_spacing(): void
     {
         $referenced = $this->seedWorkOrder();
