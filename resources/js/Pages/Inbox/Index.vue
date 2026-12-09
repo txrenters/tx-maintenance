@@ -15,7 +15,7 @@ import { ScrollArea } from "@/Components/ui/scroll-area";
 import { Skeleton } from "@/Components/ui/skeleton";
 import { useThreadScroll } from "@/composables/useThreadScroll";
 import { useWorkOrderModal } from "@/composables/useWorkOrderModal";
-import { agoLabel } from "@/utils/conversation";
+import { agoLabel, workOrderRefSuffix } from "@/utils/conversation";
 import {
     ExternalLink,
     Headset,
@@ -291,10 +291,9 @@ const activeThread = computed(() => {
         : null;
 });
 
-const refSuffix = computed(() => {
-    const workOrderNo = thread.value?.work_order?.work_order_no;
-    return workOrderNo ? ` (Ref: WO#${workOrderNo})` : "";
-});
+const refSuffix = computed(() =>
+    workOrderRefSuffix(thread.value?.work_order)
+);
 
 /** The channel the per-work-order automation switch mutes for this thread. */
 const automationChannel = computed(() => {

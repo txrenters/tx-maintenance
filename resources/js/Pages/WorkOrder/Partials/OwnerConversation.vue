@@ -25,7 +25,11 @@ import IntakeNotifyButton from "@/Components/WorkOrder/IntakeNotifyButton.vue";
 import PortalLinkButton from "@/Components/WorkOrder/PortalLinkButton.vue";
 import AwaitingReplyBanner from "@/Components/WorkOrder/AwaitingReplyBanner.vue";
 import MessageComposer from "@/Components/WorkOrder/MessageComposer.vue";
-import { buildParticipants, phoneKey } from "@/utils/conversation";
+import {
+    buildParticipants,
+    phoneKey,
+    workOrderRefSuffix,
+} from "@/utils/conversation";
 import { useThreadScroll } from "@/composables/useThreadScroll";
 
 const props = defineProps({
@@ -47,17 +51,7 @@ const propertyAddress = computed(() =>
         ""
     ).trim()
 );
-const refSuffix = computed(() => {
-    const workOrderNo = props.workOrder?.work_order_no;
-    if (!workOrderNo) return "";
-
-    // An owner with several properties cannot tell which one a bare number
-    // means, so the address follows it. Replies are still routed by the
-    // "Ref: WO#<number>" part alone.
-    return propertyAddress.value
-        ? ` (Ref: WO#${workOrderNo} - ${propertyAddress.value})`
-        : ` (Ref: WO#${workOrderNo})`;
-});
+const refSuffix = computed(() => workOrderRefSuffix(props.workOrder));
 const selectedOwner = ref("");
 const owner_phone_number = ref("");
 const { bottomAnchor, scrollToBottom } = useThreadScroll();

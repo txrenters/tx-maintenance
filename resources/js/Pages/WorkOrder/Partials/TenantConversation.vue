@@ -22,7 +22,11 @@ import IntakeNotifyButton from "@/Components/WorkOrder/IntakeNotifyButton.vue";
 import PortalLinkButton from "@/Components/WorkOrder/PortalLinkButton.vue";
 import AwaitingReplyBanner from "@/Components/WorkOrder/AwaitingReplyBanner.vue";
 import MessageComposer from "@/Components/WorkOrder/MessageComposer.vue";
-import { buildParticipants, phoneKey } from "@/utils/conversation";
+import {
+    buildParticipants,
+    phoneKey,
+    workOrderRefSuffix,
+} from "@/utils/conversation";
 import { useThreadScroll } from "@/composables/useThreadScroll";
 
 const { toast } = useToast();
@@ -37,22 +41,7 @@ const emit = defineEmits(["update-tenant-convo"]);
 
 const messageBody = ref("");
 const composer = ref(null);
-const refSuffix = computed(() => {
-    const workOrderNo = props.workOrder?.work_order_no;
-    if (!workOrderNo) return "";
-
-    // Same footer as the owner tab: the property address follows the number.
-    // Replies are still routed by the "Ref: WO#<number>" part alone.
-    const address = (
-        props.workOrder?.building?.address ||
-        props.workOrder?.building?.name ||
-        ""
-    ).trim();
-
-    return address
-        ? ` (Ref: WO#${workOrderNo} - ${address})`
-        : ` (Ref: WO#${workOrderNo})`;
-});
+const refSuffix = computed(() => workOrderRefSuffix(props.workOrder));
 const selectedTenant = ref("");
 const tenant_phone_number = ref("");
 

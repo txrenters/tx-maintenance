@@ -138,3 +138,24 @@ export function waitedLabel(hours) {
 
     return rest ? `${days}d ${rest}h` : `${days}d`;
 }
+
+/**
+ * The reference footer staff texts end with, e.g.
+ * " (Ref: WO#44816 - 123 Demo St.)". Someone with several properties cannot
+ * tell which one a bare number means, so the property address follows it.
+ * Inbound replies are routed by the "Ref: WO#<number>" part alone.
+ */
+export function workOrderRefSuffix(workOrder) {
+    const workOrderNo = workOrder?.work_order_no;
+    if (!workOrderNo) return "";
+
+    const address = (
+        workOrder?.building?.address ||
+        workOrder?.building?.name ||
+        ""
+    ).trim();
+
+    return address
+        ? ` (Ref: WO#${workOrderNo} - ${address})`
+        : ` (Ref: WO#${workOrderNo})`;
+}

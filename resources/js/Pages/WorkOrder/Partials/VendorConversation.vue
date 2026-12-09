@@ -23,7 +23,11 @@ import AutomationToggle from "@/Components/WorkOrder/AutomationToggle.vue";
 import DownloadConversationPdfButton from "@/Components/WorkOrder/DownloadConversationPdfButton.vue";
 import AwaitingReplyBanner from "@/Components/WorkOrder/AwaitingReplyBanner.vue";
 import MessageComposer from "@/Components/WorkOrder/MessageComposer.vue";
-import { buildParticipants, phoneKey } from "@/utils/conversation";
+import {
+    buildParticipants,
+    phoneKey,
+    workOrderRefSuffix,
+} from "@/utils/conversation";
 import { useThreadScroll } from "@/composables/useThreadScroll";
 
 const props = defineProps({
@@ -39,10 +43,7 @@ const props = defineProps({
 
 const messageBody = ref("");
 const composer = ref(null);
-const refSuffix = computed(() => {
-    const workOrderNo = props.workOrder?.work_order_no;
-    return workOrderNo ? ` (Ref: WO#${workOrderNo})` : "";
-});
+const refSuffix = computed(() => workOrderRefSuffix(props.workOrder));
 const selectedVendor = ref("");
 const vendor_phone_number = ref("");
 const { bottomAnchor, scrollToBottom } = useThreadScroll();
