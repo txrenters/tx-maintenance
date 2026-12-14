@@ -1,5 +1,6 @@
 <script setup>
 import { ref, onMounted, onUnmounted, computed, watch } from "vue";
+import SeasonalLogo from "@/Components/SeasonalLogo.vue";
 import GlobalSearch from "@/Components/GlobalSearch.vue";
 import { router } from "@inertiajs/vue3";
 import { usePage } from "@inertiajs/vue3";
@@ -1176,7 +1177,7 @@ onUnmounted(() => {
                                     <div
                                         class="flex items-center justify-center rounded-lg text-sidebar-primary-foreground"
                                     >
-                                        <img :src="activeTeam.logo" width="" />
+                                        <SeasonalLogo :src="activeTeam.logo" />
                                     </div>
                                 </SidebarMenuButton>
                             </DropdownMenuTrigger>

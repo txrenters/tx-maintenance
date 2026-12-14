@@ -1,4 +1,6 @@
 <script setup>
+import SeasonalLogo from "@/Components/SeasonalLogo.vue";
+
 const startYear = 2025;
 const currentYear = new Date().getFullYear();
 </script>
@@ -8,7 +10,12 @@ const currentYear = new Date().getFullYear();
         <div
             class="flex min-h-svh flex-col items-center justify-center gap-6 bg-muted p-6 md:p-10"
         >
-            <Link href="/"> <img src="tx-portal-logo.png" width="400" /></Link>
+            <Link href="/">
+                <SeasonalLogo
+                    src="/tx-portal-logo.png"
+                    class="w-[400px] max-w-full"
+                />
+            </Link>
 
             <div class="flex flex-col gap-6 w-full max-w-md mx-auto">
                 <slot />
