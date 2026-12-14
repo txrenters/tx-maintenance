@@ -1,10 +1,10 @@
 <script setup>
 /**
- * The sidebar's logo. In December it wears a Santa hat, snow on the letters
- * and a few snowflakes, drawn over the image so the logo file itself (also
- * used on the sign-in page and in emails) stays as it is. The drawing shares
- * the image's 487x128 box, so it scales with the logo when the sidebar
- * collapses.
+ * The app logo, for the sidebar and the sign-in pages. In December it wears
+ * a Santa hat, snow on the letters and a few snowflakes, drawn over the image
+ * so the logo file itself (also used in emails and on the public pages) stays
+ * as it is. The drawing shares the image's 487x128 box, so it scales with the
+ * logo at any size.
  *
  * Snow is white on the dark theme and icy blue on the light one, where white
  * would vanish against the background.
