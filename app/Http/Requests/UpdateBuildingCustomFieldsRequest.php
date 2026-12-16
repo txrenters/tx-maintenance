@@ -85,6 +85,10 @@ class UpdateBuildingCustomFieldsRequest extends FormRequest
             'formData.utilitiesHandledByHoa' => 'required|boolean',
             'formData.hoaUtilities' => 'required_if_accepted:formData.utilitiesHandledByHoa|nullable|string|max:500',
 
+            // Liability insurance company (optional free text: on the PDF, and in the
+            // "Liability Insurance" custom field when Propertyware has one)
+            'formData.liabilityInsuranceCompany' => 'nullable|string|max:255',
+
             // Fireplace (the choice is stored as text in the "Fireplace" custom field)
             'formData.fireplace' => ['required', 'string', Rule::in(self::FIREPLACE_OPTIONS)],
 

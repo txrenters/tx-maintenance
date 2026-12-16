@@ -1078,6 +1078,19 @@
         </table>
     </div>
 
+    <!-- Liability Insurance -->
+    <div class="section">
+        <div class="section-title">Liability Insurance</div>
+        <table class="responsibilities-table">
+            <tbody>
+                <tr>
+                    <td>Liability Insurance Company</td>
+                    <td>{{ ($formData['liabilityInsuranceCompany'] ?? '') ?: 'Not specified' }}</td>
+                </tr>
+            </tbody>
+        </table>
+    </div>
+
     <!-- Additional Information -->
     <div class="section page-break">
         <div class="section-title">Additional Information</div>
