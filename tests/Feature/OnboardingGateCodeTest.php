@@ -455,6 +455,33 @@ class OnboardingGateCodeTest extends TestCase
         $this->assertMatchesRegularExpression('#<td>Fireplace</td>\s*<td>No Fireplace</td>#', $html);
     }
 
+    public function test_onboarding_pdf_prints_the_liability_insurance_company(): void
+    {
+        $html = $this->renderOnboardingPdf(['liabilityInsuranceCompany' => 'State Farm']);
+
+        $this->assertMatchesRegularExpression('#<td>Liability Insurance Company</td>\s*<td>State Farm</td>#', $html);
+    }
+
+    public function test_onboarding_pdf_shows_not_specified_when_no_liability_insurance_company_is_given(): void
+    {
+        $html = $this->renderOnboardingPdf(['liabilityInsuranceCompany' => '']);
+
+        $this->assertMatchesRegularExpression('#<td>Liability Insurance Company</td>\s*<td>Not specified</td>#', $html);
+    }
+
+    public function test_the_liability_insurance_company_is_optional(): void
+    {
+        $this->postJson(self::ENDPOINT, $this->validPayload(['liabilityInsuranceCompany' => null]))
+            ->assertOk();
+    }
+
+    public function test_a_liability_insurance_company_over_255_characters_is_rejected(): void
+    {
+        $this->postJson(self::ENDPOINT, $this->validPayload(['liabilityInsuranceCompany' => str_repeat('a', 256)]))
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors('formData.liabilityInsuranceCompany');
+    }
+
     private function isCustomFieldsPut(Request $request): bool
     {
         return $request->method() === 'PUT'

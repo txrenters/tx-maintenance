@@ -45,6 +45,7 @@ import {
     AppWindow,
     CoinsIcon,
     FileIcon,
+    ShieldCheck,
 } from "lucide-vue-next";
 import {
     Card,
@@ -65,6 +66,7 @@ import Amenities from "./partial/Amenities.vue";
 import HVACMaintenance from "./partial/HVACMaintenance.vue";
 import Vendors from "./partial/Vendors.vue";
 import FloodHistory from "./partial/FloodHistory.vue";
+import LiabilityInsurance from "./partial/LiabilityInsurance.vue";
 import Footer from "./partial/Footer.vue";
 import W9Form from "./partial/W9Form.vue";
 
@@ -182,6 +184,8 @@ const form = useForm({
     //Has the property ever flooded?
     floodedProperty: "",
     floodedPropertyDate: "",
+
+    liabilityInsuranceCompany: "",
 
     otherComments: "",
     preferredCommunication: "",
@@ -540,6 +544,11 @@ const sections = [
     { id: "hvac_maintenance", title: "HVAC & Home Warranty", icon: AppWindow },
     { id: "vendors", title: "Preferred Vendors", icon: Users },
     { id: "history", title: "Property History", icon: Home },
+    {
+        id: "liability_insurance",
+        title: "Liability Insurance",
+        icon: ShieldCheck,
+    },
     { id: "w9", title: "W-9 Form", icon: FileIcon },
     { id: "signature", title: "Signature & Submit", icon: CheckCircle },
 ];
@@ -652,6 +661,9 @@ const FORM_FIELD_TO_CUSTOM_FIELD_MAPPING = {
 
     // Home Warranty
     homeWarranty: "Home Warranty",
+
+    // Liability Insurance - only saved if this custom field exists in Propertyware
+    liabilityInsuranceCompany: "Liability Insurance",
 
     // Other
     otherComments: "Make Ready Notes",
@@ -2552,7 +2564,13 @@ const redirectToHandbook = () => {
                         @sectionComplete="markSectionCompleted"
                     />
 
-                    <!-- Preferred Vendors Section -->
+                    <LiabilityInsurance
+                        v-if="buildingInfo.id"
+                        v-model:form="form"
+                        :completedSections="completedSections"
+                        @sectionComplete="markSectionCompleted"
+                    />
+
 
                     <W9Form
                         v-model:form="form"
