@@ -547,7 +547,12 @@ const sendTenantText = async (schedule) => {
                              events, scroll) and, when Edit opens the dialog
                              while the menu is still closing, that lock was
                              never released, leaving the page dead until a
-                             reload. -->
+                             reload.
+                             pointer-events-auto: the work order pop-up
+                             (another library's dialog) switches pointer
+                             events off on the body, and a non-modal menu
+                             does not switch them back on for itself, so
+                             mouse clicks on its items did nothing. -->
                         <DropdownMenu :modal="false">
                             <DropdownMenuTrigger as-child>
                                 <Button
@@ -559,7 +564,10 @@ const sendTenantText = async (schedule) => {
                                     <span class="sr-only">Toggle menu</span>
                                 </Button>
                             </DropdownMenuTrigger>
-                            <DropdownMenuContent align="end">
+                            <DropdownMenuContent
+                                align="end"
+                                class="pointer-events-auto"
+                            >
                                 <DropdownMenuLabel>Actions</DropdownMenuLabel>
                                 <DropdownMenuItem
                                     class="cursor-pointer hover:bg-secondary"
