@@ -35,10 +35,15 @@ class TenantAppointmentNotificationService
      * needs to know someone is coming to their home. Fired at most once per
      * schedule, and wrapped so a failure is logged but never breaks schedule
      * creation.
+     *
+     * @param  bool  $sentByStaff  a coordinator chose to send this text (they
+     *                             answered "Yes" when setting the schedule, or
+     *                             pressed "Send tenant text"), so the tenant
+     *                             tab's Automation switch does not hold it back
      */
-    public function notify(ServiceSchedule $serviceSchedule): void
+    public function notify(ServiceSchedule $serviceSchedule, bool $sentByStaff = false): void
     {
-        if ($this->skipReason($serviceSchedule) !== null) {
+        if ($this->skipReason($serviceSchedule, $sentByStaff) !== null) {
             return;
         }
 
@@ -70,8 +75,11 @@ class TenantAppointmentNotificationService
      * the SKIP_* keys), or null when nothing stands in its way. Shared with
      * the staff "Send tenant text" button so it can say why instead of
      * quietly doing nothing. The once-per-schedule claim is separate.
+     *
+     * @param  bool  $sentByStaff  see notify(); only the Automation switch is
+     *                             overruled, every other reason still stands
      */
-    public function skipReason(ServiceSchedule $serviceSchedule): ?string
+    public function skipReason(ServiceSchedule $serviceSchedule, bool $sentByStaff = false): ?string
     {
         if (! config('services.twilio.tenant_schedule_sms')) {
             return self::SKIP_GATE_OFF;
@@ -83,8 +91,11 @@ class TenantAppointmentNotificationService
         }
 
         // A WOC can mute this work order's tenant automation from the tenant
-        // conversation tab; manual sends are unaffected.
-        if ($serviceSchedule->work_order?->automationPausedFor('tenant')) {
+        // conversation tab. That switch is for texts the system sends on its
+        // own (a schedule set from the vendor portal); a coordinator who
+        // chose to text the tenant about this schedule is sending it
+        // themselves.
+        if (! $sentByStaff && $serviceSchedule->work_order?->automationPausedFor('tenant')) {
             return self::SKIP_TENANT_MUTED;
         }
 
