@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Jobs\SendConversationMessageJob;
 use App\Jobs\SendOwnerServiceRequestNotificationJob;
 use App\Models\Building;
+use App\Models\Lease;
 use App\Models\Owner;
 use App\Models\OwnerEmailNotification;
 use App\Models\ServiceStatus;
@@ -212,6 +213,48 @@ class OwnerServiceRequestNotificationTest extends TestCase
 
         $this->assertSame(0, $workOrder->owner_conversation()->count());
         Queue::assertNotPushed(SendConversationMessageJob::class);
+        $this->assertNull($workOrder->fresh()->owner_service_request_notified_at);
+    }
+
+    public function test_a_website_request_without_its_lease_notifies_the_owner_right_away(): void
+    {
+        $this->enableGate();
+        Queue::fake();
+
+        $owner = $this->makeOwner('3466260693', 100);
+        $tenant = $this->makeTenant();
+        $workOrder = $this->makeWorkOrder($tenant);
+        $workOrder->owners()->attach($owner->id);
+
+        // The tenant filled in the website form; PropertyWare has not attached
+        // the lease yet (WO#45069 waited 17 hours for it), but the nightly
+        // lease sync shows the home is occupied.
+        Lease::query()->create(['building_id' => 355958795, 'status' => 'Active', 'tenant_name' => 'Dana Tenant']);
+        $workOrder->update(['propertyware_id' => 45069001, 'lease_id' => null, 'source' => 'Website', 'building_id' => 355958795]);
+
+        app(OwnerServiceRequestNotificationService::class)->notify($workOrder);
+
+        $this->assertSame(2, $workOrder->owner_conversation()->count());
+        $this->assertNotNull($workOrder->fresh()->owner_service_request_notified_at);
+    }
+
+    public function test_a_website_request_on_a_home_with_no_active_lease_still_waits(): void
+    {
+        $this->enableGate();
+        Queue::fake();
+
+        $owner = $this->makeOwner('3466260693', 100);
+        $tenant = $this->makeTenant();
+        $workOrder = $this->makeWorkOrder($tenant);
+        $workOrder->owners()->attach($owner->id);
+
+        // Nothing in the lease table says anyone rents this home, so the
+        // person on the website form may not be a tenant at all.
+        $workOrder->update(['propertyware_id' => 45069004, 'lease_id' => null, 'source' => 'Website', 'building_id' => 355958001]);
+
+        app(OwnerServiceRequestNotificationService::class)->notify($workOrder);
+
+        $this->assertSame(0, $workOrder->owner_conversation()->count());
         $this->assertNull($workOrder->fresh()->owner_service_request_notified_at);
     }
 

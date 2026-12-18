@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\Building;
+use App\Models\Lease;
 use App\Models\Tenants;
 use App\Models\TenantUploadToken;
 use App\Models\User;
@@ -181,6 +182,52 @@ class TenantWorkOrderIntakeEmailTest extends TestCase
         $workOrder->update(['type' => 'Turnover']);
 
         $this->assertFalse($this->send($workOrder->fresh()));
+    }
+
+    public function test_a_website_request_without_its_lease_is_emailed_right_away(): void
+    {
+        config(['services.work_order.tenant_intake_email' => true]);
+        $captured = $this->fakeGraph();
+
+        Lease::query()->create(['building_id' => 355958795, 'status' => 'Active', 'tenant_name' => 'Dana Tenant']);
+        $workOrder = $this->makeWorkOrder('dana@example.com', [
+            'propertyware_id' => 45069001,
+            'lease_id' => null,
+            'source' => 'Website',
+            'building_id' => 355958795,
+        ]);
+
+        $this->assertTrue($this->send($workOrder));
+        $this->assertSame('dana@example.com', $captured->to);
+    }
+
+    public function test_a_website_request_on_a_home_with_no_active_lease_still_waits(): void
+    {
+        config(['services.work_order.tenant_intake_email' => true]);
+        $this->fakeGraph(expectSend: false);
+
+        $workOrder = $this->makeWorkOrder('dana@example.com', [
+            'propertyware_id' => 45069004,
+            'lease_id' => null,
+            'source' => 'Website',
+            'building_id' => 355958001,
+        ]);
+
+        $this->assertFalse($this->send($workOrder));
+    }
+
+    public function test_a_staff_entered_request_without_its_lease_still_waits(): void
+    {
+        config(['services.work_order.tenant_intake_email' => true]);
+        $this->fakeGraph(expectSend: false);
+
+        $workOrder = $this->makeWorkOrder('dana@example.com', [
+            'propertyware_id' => 45069002,
+            'lease_id' => null,
+            'source' => 'Telephone',
+        ]);
+
+        $this->assertFalse($this->send($workOrder));
     }
 
     public function test_it_skips_a_work_order_marked_vacant(): void

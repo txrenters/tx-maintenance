@@ -50,7 +50,7 @@ class TenantWorkOrderEmailSender
         // Turnover/re-key/vacant homes and company-ordered refresh cleanings
         // are opted out; mirrors the SMS twin in
         // TenantServiceRequestNotificationService.
-        if (! $force && $workOrder->skipsAutomatedMessages()) {
+        if (! $force && $workOrder->skipsIntakeMessages()) {
             return false;
         }
 

@@ -6,6 +6,7 @@ use App\Ai\Agents\TenantEasyFixJudgeAgent;
 use App\Jobs\SendConversationMessageJob;
 use App\Models\Building;
 use App\Models\Conversation;
+use App\Models\Lease;
 use App\Models\ServiceStatus;
 use App\Models\Tenants;
 use App\Models\TenantUploadToken;
@@ -318,6 +319,102 @@ class TenantServiceRequestNotificationTest extends TestCase
         $this->assertTrue($workOrder->skipsAutomatedMessages());
 
         Queue::assertNothingPushed();
+    }
+
+    public function test_a_website_request_without_its_lease_is_texted_right_away(): void
+    {
+        config(['services.twilio.tenant_intake_sms' => true]);
+        Queue::fake();
+
+        // PropertyWare's website form creates the work order before it
+        // attaches the lease, so the tenant who filled it in waited hours
+        // (WO#45069: 17 hours) for "we received your request". The nightly
+        // lease sync already knows the home is occupied.
+        Lease::query()->create(['building_id' => 355958795, 'status' => 'Active', 'tenant_name' => 'Dana Tenant']);
+        $workOrder = $this->makeWorkOrder([
+            'propertyware_id' => 45069001,
+            'lease_id' => null,
+            'source' => 'Website',
+            'building_id' => 355958795,
+        ]);
+
+        $this->notify($workOrder);
+
+        $this->assertNotNull($this->tenantMessage($workOrder));
+        $this->assertNotNull($workOrder->fresh()->tenant_service_request_notified_at);
+
+        // Only the intake message is let through: every later automation
+        // still waits for the lease.
+        $this->assertFalse($workOrder->skipsIntakeMessages());
+        $this->assertTrue($workOrder->skipsAutomatedMessages());
+    }
+
+    /**
+     * The website form is public: a prospect or a former occupant can fill it
+     * in for a home nobody rents. Without an active lease in the lease table
+     * the request waits for PropertyWare, as it always has.
+     */
+    public function test_a_website_request_on_a_home_with_no_active_lease_still_waits(): void
+    {
+        config(['services.twilio.tenant_intake_sms' => true]);
+        Queue::fake();
+
+        $unknownHome = $this->makeWorkOrder([
+            'propertyware_id' => 45069004,
+            'lease_id' => null,
+            'source' => 'Website',
+            'building_id' => 355958001,
+        ]);
+
+        Lease::query()->create(['building_id' => 355958002, 'status' => 'Past', 'tenant_name' => 'Former Tenant']);
+        $endedLease = $this->makeWorkOrder([
+            'propertyware_id' => 45069005,
+            'lease_id' => null,
+            'source' => 'Website',
+            'building_id' => 355958002,
+        ]);
+
+        foreach ([$unknownHome, $endedLease] as $workOrder) {
+            $this->notify($workOrder);
+
+            $this->assertNull($this->tenantMessage($workOrder));
+            $this->assertTrue($workOrder->skipsIntakeMessages());
+        }
+    }
+
+    public function test_the_website_exemption_never_revives_a_vacant_or_staff_entered_request(): void
+    {
+        config(['services.twilio.tenant_intake_sms' => true]);
+        Queue::fake();
+
+        Lease::query()->create(['building_id' => 355958795, 'status' => 'Active', 'tenant_name' => 'Dana Tenant']);
+
+        // The Vacant toggle outranks the website exemption.
+        $vacant = $this->makeWorkOrder([
+            'propertyware_id' => 45069002,
+            'lease_id' => null,
+            'source' => 'Website',
+            'building_id' => 355958795,
+            'skip_automated_tasks' => true,
+        ]);
+
+        $this->notify($vacant);
+
+        $this->assertNull($this->tenantMessage($vacant));
+        $this->assertTrue($vacant->skipsIntakeMessages());
+
+        // A request our team typed in keeps waiting for its lease.
+        $staffEntered = $this->makeWorkOrder([
+            'propertyware_id' => 45069003,
+            'lease_id' => null,
+            'source' => 'Telephone',
+            'building_id' => 355958795,
+        ]);
+
+        $this->notify($staffEntered);
+
+        $this->assertNull($this->tenantMessage($staffEntered));
+        $this->assertTrue($staffEntered->skipsIntakeMessages());
     }
 
     public function test_a_lease_or_lease_tenants_keep_the_messages_flowing(): void

@@ -105,7 +105,7 @@ class IntakeNotificationController extends Controller
             ];
         }
 
-        if ($workOrder->skipsAutomatedMessages()) {
+        if ($workOrder->skipsIntakeMessages()) {
             return [
                 'reason' => 'skips_automated_messages',
                 'message' => 'This work order is marked vacant, turnover, re-key or refresh cleaning, so intake messages are muted on purpose. Send it anyway?',

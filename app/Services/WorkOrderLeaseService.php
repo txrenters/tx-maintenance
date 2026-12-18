@@ -25,6 +25,13 @@ use Spatie\Activitylog\Models\Activity;
  *
  * Two halves: tell staff at intake that the work order is muted, and re-run
  * the intake messages the moment the lease shows up.
+ *
+ * A website request on a home the lease table shows as rented no longer
+ * waits: the lease took up to 17 hours to arrive (WO#45069), so its intake
+ * messages go out at import (see WorkOrder::skipsIntakeMessages()). What is
+ * left here is the website request on a home with no active lease in that
+ * table, and the request our team entered that carries a tenant contact but
+ * no lease.
  */
 class WorkOrderLeaseService
 {
@@ -83,14 +90,16 @@ class WorkOrderLeaseService
 
     /**
      * The ambiguous case: a PropertyWare work order with a tenant contact but
-     * no lease, which is either a vacant home or a website request whose lease
+     * no lease, which is either a vacant home or an occupied one whose lease
      * has not been attached yet. Turnover, re-key and cleaning jobs are muted
      * on purpose and never alerted; a work order with no tenant contact has
-     * nobody to text either way.
+     * nobody to text either way; a website request on a home the lease table
+     * shows as rented is not muted at all.
      */
     public function isMutedByMissingLease(WorkOrder $workOrder): bool
     {
         return $workOrder->hasNoLeaseOnFile()
+            && ! $workOrder->isWebsiteRequestOnLeasedHome()
             && $workOrder->tenant_id !== null
             && ! $workOrder->isVacant()
             && ! $workOrder->isRefreshCleaning();
