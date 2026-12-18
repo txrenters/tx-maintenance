@@ -1,5 +1,5 @@
 <script setup>
-import { ref } from "vue";
+import { computed, ref } from "vue";
 import axios from "axios";
 import { Send } from "lucide-vue-next";
 import { Button } from "@/Components/ui/button";
@@ -33,6 +33,12 @@ const { toast } = useToast();
 const sending = ref(false);
 const confirmOpen = ref(false);
 const confirmMessage = ref("");
+const confirmReason = ref("");
+
+// A notice that already went out is a repeat, not an override of a mute.
+const confirmVerb = computed(() =>
+    confirmReason.value === "already_sent" ? "Send again" : "Send anyway",
+);
 
 const label = props.audience === "tenant" ? "tenant" : "owner";
 
@@ -46,9 +52,10 @@ const send = async (confirm = false) => {
             confirm ? { confirm: true } : {},
         );
 
-        // Muted for a reason a human can overrule: say why, then let them.
+        // Muted, or already sent once: say which, then let a human decide.
         if (data.needs_confirmation) {
             confirmMessage.value = data.message;
+            confirmReason.value = data.reason ?? "";
             confirmOpen.value = true;
             return;
         }
@@ -95,7 +102,7 @@ const confirmSend = async () => {
         <AlertDialog v-model:open="confirmOpen">
             <AlertDialogContent>
                 <AlertDialogHeader>
-                    <AlertDialogTitle>Send anyway?</AlertDialogTitle>
+                    <AlertDialogTitle>{{ confirmVerb }}?</AlertDialogTitle>
                     <AlertDialogDescription>
                         {{ confirmMessage }}
                     </AlertDialogDescription>
@@ -103,7 +110,7 @@ const confirmSend = async () => {
                 <AlertDialogFooter>
                     <AlertDialogCancel>Cancel</AlertDialogCancel>
                     <AlertDialogAction @click="confirmSend">
-                        Send anyway
+                        {{ confirmVerb }}
                     </AlertDialogAction>
                 </AlertDialogFooter>
             </AlertDialogContent>

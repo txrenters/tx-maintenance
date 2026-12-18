@@ -228,4 +228,117 @@ class IntakeNotificationButtonTest extends TestCase
 
         Queue::assertNothingPushed();
     }
+
+    /**
+     * A work order with its lease on file, so nothing mutes it.
+     *
+     * @param  array<string, mixed>  $attributes
+     */
+    private function unblocked(array $attributes = []): WorkOrder
+    {
+        return WorkOrder::factory()->create(array_merge([
+            'propertyware_id' => '8231845977',
+            'lease_id' => '99001',
+            'source' => 'Website',
+            'status' => 'Open',
+            'tenant_id' => $this->tenant()->id,
+        ], $attributes));
+    }
+
+    /**
+     * WO#45069: the owner notice was sent at 8:09 AM, the button was pressed
+     * again at 8:11, and the owner got the same two texts twice because the
+     * button re-sent without a word.
+     */
+    public function test_a_notice_that_already_went_out_asks_before_sending_again(): void
+    {
+        Queue::fake();
+        $this->travelTo('2026-12-18 14:11:54');
+
+        $workOrder = $this->unblocked(['owner_service_request_notified_at' => '2026-12-18 14:09:39']);
+
+        $this->actingAs(User::factory()->create())
+            ->post(route('work_orders.notify_intake', [$workOrder, 'owner']))
+            ->assertOk()
+            ->assertJson([
+                'needs_confirmation' => true,
+                'reason' => 'already_sent',
+                'message' => 'The owner intake notice was already sent today at 8:09 AM. Send it again?',
+            ]);
+
+        Queue::assertNothingPushed();
+        $this->assertNotNull($workOrder->fresh()->owner_service_request_notified_at);
+    }
+
+    public function test_confirming_sends_an_already_sent_notice_again(): void
+    {
+        Queue::fake();
+
+        $workOrder = $this->unblocked(['owner_service_request_notified_at' => now()->subMinutes(2)]);
+
+        $this->actingAs(User::factory()->create())
+            ->post(route('work_orders.notify_intake', [$workOrder, 'owner']), ['confirm' => true])
+            ->assertOk()
+            ->assertJson(['queued' => true, 'forced' => false]);
+
+        Queue::assertPushed(SendOwnerServiceRequestNotificationJob::class);
+        $this->assertNull($workOrder->fresh()->owner_service_request_notified_at);
+    }
+
+    public function test_the_already_sent_warning_names_the_day_when_it_was_not_today(): void
+    {
+        Queue::fake();
+        // 9:00 AM in Houston on the 18th; the notice went out at 2:40 PM on the 17th.
+        $this->travelTo('2026-12-18 15:00:00');
+
+        $workOrder = $this->unblocked(['tenant_service_request_notified_at' => '2026-12-17 20:40:42']);
+
+        $this->actingAs(User::factory()->create())
+            ->post(route('work_orders.notify_intake', [$workOrder, 'tenant']))
+            ->assertOk()
+            ->assertJson([
+                'reason' => 'already_sent',
+                'message' => 'The tenant intake notice was already sent on Dec 17 at 2:40 PM. Send it again?',
+            ]);
+
+        Queue::assertNothingPushed();
+    }
+
+    public function test_one_audience_already_notified_does_not_hold_up_the_other(): void
+    {
+        Queue::fake();
+
+        $workOrder = $this->unblocked(['owner_service_request_notified_at' => now()->subMinutes(2)]);
+
+        $this->actingAs(User::factory()->create())
+            ->post(route('work_orders.notify_intake', [$workOrder, 'tenant']))
+            ->assertOk()
+            ->assertJson(['queued' => true, 'audience' => 'tenant']);
+
+        Queue::assertPushed(SendTenantServiceRequestNotificationJob::class);
+    }
+
+    /**
+     * Muted and already sent by hand once: the repeat is the thing to warn
+     * about, and confirming still has to force past the mute.
+     */
+    public function test_a_muted_work_order_already_sent_by_hand_warns_about_the_repeat(): void
+    {
+        Queue::fake();
+
+        $workOrder = $this->mutedByMissingLease();
+        $workOrder->forceFill(['tenant_service_request_notified_at' => now()->subMinutes(2)])->save();
+
+        $this->actingAs(User::factory()->create())
+            ->post(route('work_orders.notify_intake', [$workOrder, 'tenant']))
+            ->assertOk()
+            ->assertJson(['needs_confirmation' => true, 'reason' => 'already_sent']);
+
+        Queue::assertNothingPushed();
+
+        $this->actingAs(User::factory()->create())
+            ->post(route('work_orders.notify_intake', [$workOrder, 'tenant']), ['confirm' => true])
+            ->assertOk()
+            ->assertJson(['queued' => true, 'forced' => true]);
+    }
 }
