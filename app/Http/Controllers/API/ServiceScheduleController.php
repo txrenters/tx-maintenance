@@ -70,7 +70,7 @@ class ServiceScheduleController extends Controller
             // The schedule is saved untexted and its card offers "Send tenant
             // text" for later.
             if ($this->shouldNotifyTenant($request)) {
-                SendTenantAppointmentNotificationJob::dispatch($serviceSchedule->id);
+                SendTenantAppointmentNotificationJob::dispatch($serviceSchedule->id, $this->staffChoseToTextTenant($request));
             }
 
             return redirect()->back()->with('success', 'Service scheduled successfully!');
@@ -133,7 +133,7 @@ class ServiceScheduleController extends Controller
                 $serviceSchedule->forceFill(['tenant_notified_at' => null])->save();
 
                 if ($this->shouldNotifyTenant($request)) {
-                    SendTenantAppointmentNotificationJob::dispatch($serviceSchedule->id);
+                    SendTenantAppointmentNotificationJob::dispatch($serviceSchedule->id, $this->staffChoseToTextTenant($request));
                 }
             }
 
@@ -161,6 +161,18 @@ class ServiceScheduleController extends Controller
     private function shouldNotifyTenant(Request $request): bool
     {
         return $request->filled('notify_tenant') ? $request->boolean('notify_tenant') : true;
+    }
+
+    /**
+     * Whether a coordinator answered "Yes" to "Text the tenant now?". Only
+     * the staff dialog sends the answer, so this is what tells a text a
+     * person decided to send from one the system sends on its own (a schedule
+     * set from the vendor portal). The first goes out even when the tenant
+     * tab's Automation switch is off; the second does not.
+     */
+    private function staffChoseToTextTenant(Request $request): bool
+    {
+        return $request->filled('notify_tenant') && $request->boolean('notify_tenant');
     }
 
     /**

@@ -16,7 +16,9 @@ use Illuminate\Http\Request;
  * same appointment text the automatic path would (the THMP Technician Visit
  * Reminder when technicians were ticked), through the same once-per-schedule
  * claim, and keeps the same gates — it only says why when one is in the way
- * instead of quietly doing nothing.
+ * instead of quietly doing nothing. The one gate it does not keep is the
+ * tenant tab's Automation switch: that is for texts the system sends on its
+ * own, and this one a coordinator is sending themselves.
  */
 class ServiceScheduleTenantNoticeController extends Controller
 {
@@ -30,7 +32,7 @@ class ServiceScheduleTenantNoticeController extends Controller
             return response()->json(['error' => $refusal], 422);
         }
 
-        $notifications->notify($serviceSchedule);
+        $notifications->notify($serviceSchedule, sentByStaff: true);
 
         // notify() claims the schedule before sending; a claim that did not
         // land means another request got there first.
@@ -59,13 +61,12 @@ class ServiceScheduleTenantNoticeController extends Controller
             return 'This appointment is already in the past.';
         }
 
-        $reason = $notifications->skipReason($serviceSchedule);
+        $reason = $notifications->skipReason($serviceSchedule, sentByStaff: true);
 
         if ($reason !== null) {
             return match ($reason) {
                 TenantAppointmentNotificationService::SKIP_GATE_OFF => 'Tenant appointment texts are switched off.',
                 TenantAppointmentNotificationService::SKIP_CANCELLED => 'A cancelled schedule is not announced.',
-                TenantAppointmentNotificationService::SKIP_TENANT_MUTED => 'Tenant automation is paused on this work order. Turn it back on to send.',
                 default => 'This work order is marked vacant, turnover, re-key or refresh cleaning, or has no lease on file, so tenant messages are muted.',
             };
         }

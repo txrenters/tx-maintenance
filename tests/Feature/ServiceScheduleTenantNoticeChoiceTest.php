@@ -302,20 +302,110 @@ class ServiceScheduleTenantNoticeChoiceTest extends TestCase
         Queue::assertNotPushed(SendConversationMessageJob::class);
     }
 
-    public function test_send_tenant_text_refuses_when_tenant_automation_is_paused(): void
+    /**
+     * The Automation switch on the tenant tab is for messages the system
+     * sends on its own. A coordinator pressing "Send tenant text" is sending
+     * this one themselves, so the switch does not stand in the way.
+     */
+    public function test_send_tenant_text_sends_even_when_tenant_automation_is_off(): void
     {
         Queue::fake();
-        $workOrder = $this->makeWorkOrder();
-        $workOrder->setAutomationPaused('tenant', true);
-        $workOrder->save();
-        $schedule = $this->makeSchedule($workOrder);
+        $schedule = $this->makeSchedule($this->pausedWorkOrder());
 
         $this->actingAs($this->makeStaff())
             ->postJson(route('service_schedule.tenant_notice.send', $schedule))
-            ->assertStatus(422)
-            ->assertJsonPath('error', 'Tenant automation is paused on this work order. Turn it back on to send.');
+            ->assertOk()
+            ->assertJson(['sent' => true]);
 
-        $this->assertNull($schedule->fresh()->tenant_notified_at);
+        $this->assertNotNull($schedule->fresh()->tenant_notified_at);
+        Queue::assertPushed(SendConversationMessageJob::class, 1);
+    }
+
+    // ---- the tenant tab's Automation switch is off ----
+
+    private function pausedWorkOrder(): WorkOrder
+    {
+        $workOrder = $this->makeWorkOrder();
+        $workOrder->setAutomationPaused('tenant', true);
+        $workOrder->save();
+
+        return $workOrder;
+    }
+
+    /**
+     * A coordinator set the schedule and answered "Yes, text the tenant now":
+     * that is their own decision to text, so the Automation switch being off
+     * does not hold the appointment text back.
+     */
+    public function test_store_with_yes_texts_the_tenant_even_when_automation_is_off(): void
+    {
+        Queue::fake([SendConversationMessageJob::class]);
+        $workOrder = $this->pausedWorkOrder();
+
+        $this->actingAs($this->makeStaff())
+            ->postJson(route('work_order.service_schedule.create'), $this->createPayload($workOrder, ['notify_tenant' => true]))
+            ->assertRedirect();
+
+        $schedule = ServiceSchedule::query()->where('work_order_id', $workOrder->id)->firstOrFail();
+
+        $this->assertNotNull($schedule->tenant_notified_at);
+        $this->assertDatabaseHas('work_order_conversations', [
+            'work_order_id' => $workOrder->id,
+            'conversation_type' => 'tenant',
+        ]);
+        Queue::assertPushed(SendConversationMessageJob::class, 1);
+    }
+
+    public function test_a_reschedule_with_yes_texts_the_tenant_even_when_automation_is_off(): void
+    {
+        Queue::fake([SendConversationMessageJob::class]);
+        $schedule = $this->makeSchedule($this->pausedWorkOrder(), ['tenant_notified_at' => now()->subDay()]);
+
+        $this->actingAs($this->makeStaff())
+            ->putJson(
+                route('work_order.service_schedule.update', $schedule),
+                $this->updatePayload($schedule, now()->addDays(9)->format('Y-m-d'), ['notify_tenant' => true]),
+            )
+            ->assertRedirect();
+
+        $this->assertNotNull($schedule->fresh()->tenant_notified_at);
+        Queue::assertPushed(SendConversationMessageJob::class, 1);
+    }
+
+    /**
+     * A schedule nobody on staff answered for (the vendor portal sends no
+     * answer) is still the system texting on its own, so the switch holds.
+     */
+    public function test_a_schedule_set_without_the_staff_answer_still_respects_automation_off(): void
+    {
+        Queue::fake([SendConversationMessageJob::class]);
+        $workOrder = $this->pausedWorkOrder();
+
+        $this->postJson(route('work_order.service_schedule.create'), $this->createPayload($workOrder))
+            ->assertRedirect();
+
+        $schedule = ServiceSchedule::query()->where('work_order_id', $workOrder->id)->firstOrFail();
+
+        $this->assertNull($schedule->tenant_notified_at);
+        $this->assertDatabaseCount('work_order_conversations', 0);
+        Queue::assertNotPushed(SendConversationMessageJob::class);
+    }
+
+    /**
+     * Only the Automation switch is overruled. A vacant or turnover work
+     * order stays silent whoever sets the schedule.
+     */
+    public function test_store_with_yes_still_skips_a_vacant_work_order(): void
+    {
+        Queue::fake([SendConversationMessageJob::class]);
+        $workOrder = $this->pausedWorkOrder();
+        $workOrder->update(['skip_automated_tasks' => true]);
+
+        $this->actingAs($this->makeStaff())
+            ->postJson(route('work_order.service_schedule.create'), $this->createPayload($workOrder, ['notify_tenant' => true]))
+            ->assertRedirect();
+
+        $this->assertDatabaseCount('work_order_conversations', 0);
         Queue::assertNotPushed(SendConversationMessageJob::class);
     }
 

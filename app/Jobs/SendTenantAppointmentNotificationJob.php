@@ -14,7 +14,11 @@ class SendTenantAppointmentNotificationJob implements ShouldQueue
 {
     use Dispatchable, InteractsWithQueue, Queueable, SerializesModels;
 
-    public function __construct(public int $serviceScheduleId) {}
+    /**
+     * @param  bool  $sentByStaff  a coordinator answered "Yes, text the tenant
+     *                             now" when setting the schedule
+     */
+    public function __construct(public int $serviceScheduleId, public bool $sentByStaff = false) {}
 
     public function handle(TenantAppointmentNotificationService $service): void
     {
@@ -24,6 +28,6 @@ class SendTenantAppointmentNotificationJob implements ShouldQueue
             return;
         }
 
-        $service->notify($serviceSchedule);
+        $service->notify($serviceSchedule, $this->sentByStaff);
     }
 }
