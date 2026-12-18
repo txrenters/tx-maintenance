@@ -75,7 +75,7 @@ class OwnerServiceRequestNotificationService
         // one-shot stamp clear so a re-categorized work order can still
         // notify. (This skip existed before, was removed by the 07-29 intake
         // reword, and is deliberately restored per the 08-06 ticket.)
-        if (! $force && $workOrder->skipsAutomatedMessages()) {
+        if (! $force && $workOrder->skipsIntakeMessages()) {
             return;
         }
 

@@ -71,7 +71,7 @@ class TenantServiceRequestNotificationService
         // confirming "we received your service request" only confuses them.
         // Checked here rather than in notify() so the one-shot stamp stays
         // clear and a work order later re-categorized can still notify.
-        if (! $force && $workOrder->skipsAutomatedMessages()) {
+        if (! $force && $workOrder->skipsIntakeMessages()) {
             return;
         }
 

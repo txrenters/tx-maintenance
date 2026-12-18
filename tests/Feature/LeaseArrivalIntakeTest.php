@@ -6,6 +6,7 @@ use App\Jobs\GenerateWorkOrderRecommendationJob;
 use App\Jobs\SendOwnerServiceRequestNotificationJob;
 use App\Jobs\SendTenantServiceRequestNotificationJob;
 use App\Jobs\SendTenantWorkOrderIntakeEmailJob;
+use App\Models\Lease;
 use App\Models\ServiceStatus;
 use App\Models\TenantEmailNotification;
 use App\Models\Tenants;
@@ -24,9 +25,9 @@ use Spatie\Permission\Models\Role;
 use Tests\TestCase;
 
 /**
- * PropertyWare's website-request intake creates a work order on an occupied
- * home without its lease; the lease only appears on the work order's next
- * save. The importer reads the work order before that save, the vacant-home
+ * PropertyWare can hand over a work order on an occupied home without its
+ * lease (its website form always does; a request our team types in sometimes
+ * does); the lease only appears on the work order's next save. The importer reads the work order before that save, the vacant-home
  * skip mutes every automated message, and the one-shot intake texts were
  * lost for good (WO#43937). These tests cover the staff alert at intake, the
  * intake re-run when the lease arrives, and the lease refresh after a vendor
@@ -53,8 +54,10 @@ class LeaseArrivalIntakeTest extends TestCase
     }
 
     /**
-     * A SOAP getWorkOrders row the way PropertyWare returns a website request:
-     * the tenant is the requester, but no lease is attached.
+     * A SOAP getWorkOrders row for a request our team entered after a call:
+     * the tenant is the requester, but no lease is attached. A website
+     * request has the same shape and is no longer muted when the lease table
+     * shows the home is occupied (see the website tests below).
      *
      * @param  array<string, mixed>  $overrides
      * @return array<string, mixed>
@@ -69,7 +72,7 @@ class LeaseArrivalIntakeTest extends TestCase
             'category' => 'Water leak',
             'description' => 'Recurring wet spot on the carpet in the master closet.',
             'priorityAsInt' => 2,
-            'source' => 'Website',
+            'source' => 'Telephone',
             'createdDate' => now()->subHours(2)->toIso8601String(),
             'building' => ['ID' => 2469888018, 'portfolio' => 'CRUZ,CATHE', 'abbreviation' => '2939ASPENPAR'],
             'requestedByContact' => [
@@ -136,7 +139,7 @@ class LeaseArrivalIntakeTest extends TestCase
     }
 
     /**
-     * A lease-less website request as the importer stores it.
+     * A lease-less, staff-entered request as the importer stores it.
      *
      * @param  array<string, mixed>  $overrides
      */
@@ -156,7 +159,7 @@ class LeaseArrivalIntakeTest extends TestCase
             'status' => 'Open',
             'type' => 'Service Request',
             'category' => 'Water leak',
-            'source' => 'Website',
+            'source' => 'Telephone',
             'lease_id' => null,
             'tenant_id' => $tenant->id,
             'building_id' => 2469888018,
@@ -207,7 +210,7 @@ class LeaseArrivalIntakeTest extends TestCase
         $this->app->instance(MicrosoftGraphMailService::class, $mock);
     }
 
-    public function test_a_website_request_imported_without_a_lease_alerts_staff(): void
+    public function test_a_staff_entered_request_imported_without_a_lease_alerts_staff(): void
     {
         Queue::fake();
 
@@ -220,7 +223,7 @@ class LeaseArrivalIntakeTest extends TestCase
         $alert = Activity::query()->where('event', WorkOrderLeaseService::EVENT_LEASE_MISSING)->first();
         $this->assertNotNull($alert);
         $this->assertSame($workOrder->id, $alert->properties['work_order_id']);
-        $this->assertSame('Website', $alert->properties['source']);
+        $this->assertSame('Telephone', $alert->properties['source']);
         $this->assertFalse($alert->properties['read']);
         $this->assertStringContainsString('without a lease on file', $alert->properties['message']);
 
@@ -233,6 +236,51 @@ class LeaseArrivalIntakeTest extends TestCase
             ->values()
             ->all();
         $this->assertSame(['owner:sms', 'tenant:sms'], $skipped);
+    }
+
+    /**
+     * WO#45069: the website form's work order waited 17 hours for its lease,
+     * and the tenant and owner heard nothing until staff sent the messages by
+     * hand. The nightly lease sync already showed an active lease on the
+     * home, so the request is no longer held and there is nothing to alert.
+     */
+    public function test_a_website_request_on_a_leased_home_is_not_muted(): void
+    {
+        Queue::fake();
+
+        Lease::query()->create(['building_id' => 2469888018, 'status' => 'Active', 'tenant_name' => 'Rodrigo Garcia Quintanilla']);
+
+        $this->runScheduledImport($this->payload(['source' => 'Website']));
+
+        $workOrder = $this->importedWorkOrder();
+        $this->assertNull($workOrder->lease_id);
+        $this->assertFalse($workOrder->skipsIntakeMessages());
+
+        $this->assertSame(0, $this->alertCount());
+        $this->assertSame(0, Activity::query()
+            ->where('log_name', AutomatedMessageLogService::LOG_NAME)
+            ->where('properties->not_texted_reason', 'no_lease_on_file')
+            ->count());
+
+        Queue::assertPushed(SendTenantServiceRequestNotificationJob::class, fn ($job) => $job->workOrderId === $workOrder->id);
+        Queue::assertPushed(SendTenantWorkOrderIntakeEmailJob::class, fn ($job) => $job->workOrderId === $workOrder->id);
+        Queue::assertPushed(SendOwnerServiceRequestNotificationJob::class, fn ($job) => $job->workOrderId === $workOrder->id);
+    }
+
+    /**
+     * The website form is public. With no active lease in the lease table the
+     * requester may be a prospect or a former occupant, so the request is
+     * held and staff are told, exactly as before.
+     */
+    public function test_a_website_request_on_a_home_with_no_active_lease_still_alerts_staff(): void
+    {
+        Queue::fake();
+
+        $this->runScheduledImport($this->payload(['source' => 'Website']));
+
+        $workOrder = $this->importedWorkOrder();
+        $this->assertTrue($workOrder->skipsIntakeMessages());
+        $this->assertSame(1, $this->alertCount());
     }
 
     public function test_a_request_imported_with_its_lease_raises_no_alert(): void

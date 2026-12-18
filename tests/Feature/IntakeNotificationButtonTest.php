@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Jobs\SendOwnerServiceRequestNotificationJob;
 use App\Jobs\SendTenantServiceRequestNotificationJob;
 use App\Jobs\SendTenantWorkOrderIntakeEmailJob;
+use App\Models\Lease;
 use App\Models\Tenants;
 use App\Models\User;
 use App\Models\WorkOrder;
@@ -37,15 +38,17 @@ class IntakeNotificationButtonTest extends TestCase
     }
 
     /**
-     * A website request imported without its lease: PropertyWare id set,
-     * lease_id null, a tenant on the work order but no lease roster.
+     * A request our team entered, imported without its lease: PropertyWare id
+     * set, lease_id null, a tenant on the work order but no lease roster.
+     * (A website request on a leased home had this shape too until it was let
+     * through.)
      */
     private function mutedByMissingLease(): WorkOrder
     {
         return WorkOrder::factory()->create([
             'propertyware_id' => '8231845977',
             'lease_id' => null,
-            'source' => 'Website',
+            'source' => 'Telephone',
             'status' => 'Open',
             'tenant_id' => $this->tenant()->id,
         ]);
@@ -130,6 +133,57 @@ class IntakeNotificationButtonTest extends TestCase
             SendTenantServiceRequestNotificationJob::class,
             fn (SendTenantServiceRequestNotificationJob $job): bool => $job->force === false,
         );
+    }
+
+    /**
+     * A website request on a home the lease table shows as occupied no longer
+     * waits for its lease, so the button has nothing to warn about and
+     * nothing to force past.
+     */
+    public function test_a_website_request_on_a_leased_home_sends_without_confirmation_or_force(): void
+    {
+        Queue::fake();
+
+        Lease::query()->create(['building_id' => 355958795, 'status' => 'Active', 'tenant_name' => 'Dana Tenant']);
+        $workOrder = WorkOrder::factory()->create([
+            'propertyware_id' => '8231845977',
+            'lease_id' => null,
+            'source' => 'Website',
+            'building_id' => 355958795,
+            'status' => 'Open',
+            'tenant_id' => $this->tenant()->id,
+        ]);
+
+        $this->actingAs(User::factory()->create())
+            ->post(route('work_orders.notify_intake', [$workOrder, 'tenant']))
+            ->assertOk()
+            ->assertJson(['queued' => true, 'forced' => false]);
+
+        Queue::assertPushed(
+            SendTenantServiceRequestNotificationJob::class,
+            fn (SendTenantServiceRequestNotificationJob $job): bool => $job->force === false,
+        );
+    }
+
+    public function test_a_website_request_on_a_home_with_no_active_lease_still_asks_first(): void
+    {
+        Queue::fake();
+
+        $workOrder = WorkOrder::factory()->create([
+            'propertyware_id' => '8231845978',
+            'lease_id' => null,
+            'source' => 'Website',
+            'building_id' => 355958001,
+            'status' => 'Open',
+            'tenant_id' => $this->tenant()->id,
+        ]);
+
+        $this->actingAs(User::factory()->create())
+            ->post(route('work_orders.notify_intake', [$workOrder, 'tenant']))
+            ->assertOk()
+            ->assertJson(['needs_confirmation' => true, 'reason' => 'no_lease_on_file']);
+
+        Queue::assertNothingPushed();
     }
 
     public function test_the_owner_button_queues_only_the_owner_send(): void

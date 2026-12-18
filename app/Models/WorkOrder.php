@@ -439,6 +439,46 @@ class WorkOrder extends Model
     }
 
     /**
+     * Whether the intake messages (the tenant's "request received" text and
+     * email, the owner's "new service request" notice) must stay silent.
+     *
+     * The same rule as skipsAutomatedMessages(), except that a website
+     * request on a home we know is rented does not wait for its lease:
+     * PropertyWare's website form creates the work order before it attaches
+     * the lease, sometimes most of a day before (WO#45069: 17 hours), and the
+     * tenant who filled the form in is waiting to hear it arrived. Every
+     * later automation keeps the stricter rule until the lease is on file.
+     */
+    public function skipsIntakeMessages(): bool
+    {
+        if ($this->isVacant() || $this->isRefreshCleaning()) {
+            return true;
+        }
+
+        return $this->hasNoLeaseOnFile() && ! $this->isWebsiteRequestOnLeasedHome();
+    }
+
+    /**
+     * Whether somebody raised this through the public website form, left a
+     * contact to answer, and the lease table (sync:leases, nightly) shows an
+     * active lease on the property.
+     *
+     * The form is public, so the requester on a home nobody rents is a
+     * prospect or a former occupant (WO#43485); the lease table is what tells
+     * that apart from a tenant whose lease PropertyWare has simply not
+     * attached to the work order yet. A lease that started today is not in
+     * the table until tonight's sync, so that request waits as before.
+     */
+    public function isWebsiteRequestOnLeasedHome(): bool
+    {
+        if (trim((string) $this->source) !== 'Website' || $this->tenant_id === null || $this->building_id === null) {
+            return false;
+        }
+
+        return Lease::query()->where('building_id', $this->building_id)->active()->exists();
+    }
+
+    /**
      * Whether PropertyWare reported no active lease for this work order's
      * property. PropertyWare attaches the property's current lease (and its
      * tenant roster) to every work order it returns for an occupied home, so
