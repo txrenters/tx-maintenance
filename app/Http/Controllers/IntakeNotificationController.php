@@ -7,6 +7,7 @@ use App\Jobs\SendTenantServiceRequestNotificationJob;
 use App\Jobs\SendTenantWorkOrderIntakeEmailJob;
 use App\Models\WorkOrder;
 use App\Services\WorkOrderLeaseService;
+use Carbon\Carbon;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -22,7 +23,10 @@ use Illuminate\Support\Facades\DB;
  * This lets a human send the message that was owed.
  *
  * Bypassing the mute is the point of the button, so the reason is returned
- * first and the caller confirms before sending (?confirm=1).
+ * first and the caller confirms before sending (?confirm=1). The same
+ * confirmation stands in front of a notice that already went out, so a second
+ * press cannot text the same message twice without someone meaning to
+ * (WO#45069: the owner was sent the pair at 8:09 AM and again at 8:11).
  */
 class IntakeNotificationController extends Controller
 {
@@ -30,6 +34,12 @@ class IntakeNotificationController extends Controller
      * @var list<string>
      */
     private const AUDIENCES = ['tenant', 'owner'];
+
+    /**
+     * The office's clock, for the "already sent at ..." wording: the stamps
+     * are stored in UTC.
+     */
+    private const DISPLAY_TIMEZONE = 'America/Chicago';
 
     public function store(Request $request, WorkOrder $workOrder, string $audience, WorkOrderLeaseService $leaseService): JsonResponse
     {
@@ -58,6 +68,18 @@ class IntakeNotificationController extends Controller
         }
 
         $blockedReason = $this->blockedReason($workOrder, $leaseService);
+        $sentAt = $this->sentAt($workOrder, $audience);
+
+        // Already sent once: say when, so a second press is a decision rather
+        // than an accident. Asked ahead of the mute below because a repeat is
+        // the more surprising of the two; one confirmation answers both.
+        if ($sentAt !== null && ! $request->boolean('confirm')) {
+            return response()->json([
+                'needs_confirmation' => true,
+                'reason' => 'already_sent',
+                'message' => 'The '.$audience.' intake notice was already sent '.$this->describeWhen($sentAt).'. Send it again?',
+            ]);
+        }
 
         // Tell the caller why automation stayed silent and let a human decide.
         if ($blockedReason !== null && ! $request->boolean('confirm')) {
@@ -116,17 +138,43 @@ class IntakeNotificationController extends Controller
     }
 
     /**
+     * When this audience's intake notice last went out, or null when it never
+     * has. Read from the senders' one-shot stamps.
+     */
+    private function sentAt(WorkOrder $workOrder, string $audience): ?Carbon
+    {
+        $stamp = $workOrder->getAttribute($this->stampColumn($audience));
+
+        return $stamp === null ? null : Carbon::parse($stamp);
+    }
+
+    /**
+     * "today at 8:09 AM", or "on Dec 17 at 2:40 PM" for an earlier day.
+     */
+    private function describeWhen(Carbon $sentAt): string
+    {
+        $local = $sentAt->copy()->timezone(self::DISPLAY_TIMEZONE);
+
+        return $local->isSameDay(now(self::DISPLAY_TIMEZONE))
+            ? 'today at '.$local->format('g:i A')
+            : 'on '.$local->format('M j').' at '.$local->format('g:i A');
+    }
+
+    private function stampColumn(string $audience): string
+    {
+        return $audience === 'tenant'
+            ? 'tenant_service_request_notified_at'
+            : 'owner_service_request_notified_at';
+    }
+
+    /**
      * Re-arm the one-shot claim so the sender runs again. The senders keep
      * their own gates, so this can never double-send on its own.
      */
     private function clearStamp(WorkOrder $workOrder, string $audience): void
     {
-        $column = $audience === 'tenant'
-            ? 'tenant_service_request_notified_at'
-            : 'owner_service_request_notified_at';
-
         DB::table('work_orders')
             ->where('id', $workOrder->id)
-            ->update([$column => null]);
+            ->update([$this->stampColumn($audience) => null]);
     }
 }
