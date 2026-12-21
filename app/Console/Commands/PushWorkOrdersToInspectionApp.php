@@ -47,11 +47,13 @@ class PushWorkOrdersToInspectionApp extends Command
             $result = $service->refresh($dryRun);
 
             $this->info(sprintf(
-                '%d open work orders compared, %d %s, %d unchanged.',
+                '%d open work orders compared, %d %s, %d unchanged; %d skipped before the app was told %s.',
                 $result['compared'],
                 $result['queued'],
                 $dryRun ? 'would be queued' : 'queued',
                 $result['unchanged'],
+                $result['told'],
+                $dryRun ? 'would be queued' : 'queued',
             ));
 
             return self::SUCCESS;
