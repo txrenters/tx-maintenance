@@ -37,6 +37,9 @@ class HandoffService
 
     private const NEVER_RAN_MINUTES = 2;
 
+    /** What a skip that told the app nothing wrote; the refresh finds sent rows left with it. */
+    private const SKIPPED_UNTOLD = 'None of our vendors is on the work order any more.';
+
     public function __construct(
         private HandoffRule $rule,
         private ApprovalGate $gate,
@@ -316,7 +319,7 @@ class HandoffService
         $withdrawn = ! $this->rule->qualifies($workOrder);
 
         if ($withdrawn && $row->sent_at === null) {
-            $row->forceFill(['status' => InspectionAppHandoff::STATUS_SKIPPED, 'last_error' => 'None of our vendors is on the work order any more.'])->save();
+            $row->forceFill(['status' => InspectionAppHandoff::STATUS_SKIPPED, 'last_error' => self::SKIPPED_UNTOLD])->save();
 
             return;
         }
@@ -400,7 +403,7 @@ class HandoffService
      * any other send. Closed work orders are left out; the sweep sends a
      * closing, which always writes the work order's row.
      *
-     * @return array{compared: int, queued: int, unchanged: int}
+     * @return array{compared: int, queued: int, unchanged: int, told: int}
      */
     public function refresh(bool $dryRun = false): array
     {
@@ -442,7 +445,29 @@ class HandoffService
                 }
             });
 
-        return ['compared' => $compared, 'queued' => $queued, 'unchanged' => $compared - $queued];
+        /**
+         * Skipped in silence, before a skip told the app: the work order had
+         * been sent, our crew came off it, and the row was only marked. The
+         * app still has its visit (work order 44843, still in the AI
+         * suggestions after the refresh went live, 2026-12-21). Queued once,
+         * open or closed since; push() tells the app and writes words this no
+         * longer matches. A row never sent has nothing to take back.
+         */
+        $told = InspectionAppHandoff::query()
+            ->where('status', InspectionAppHandoff::STATUS_SKIPPED)
+            ->whereNotNull('sent_at')
+            ->where('last_error', self::SKIPPED_UNTOLD)
+            ->orderBy('id')
+            ->get();
+
+        if (! $dryRun) {
+            foreach ($told as $row) {
+                $row->forceFill(['status' => InspectionAppHandoff::STATUS_PENDING, 'reason' => 'refresh'])->save();
+                PushWorkOrderToInspectionApp::dispatch($row->id)->afterCommit();
+            }
+        }
+
+        return ['compared' => $compared, 'queued' => $queued, 'unchanged' => $compared - $queued, 'told' => $told->count()];
     }
 
     /**

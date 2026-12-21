@@ -544,6 +544,43 @@ class InspectionAppHandoffTest extends TestCase
         $this->assertSame(InspectionAppHandoff::STATUS_FAILED, $status($refused));
     }
 
+    public function test_the_refresh_tells_the_app_about_work_orders_skipped_before_it_was_ever_told_and_only_once(): void
+    {
+        Http::fake(['inspection-api.example.test/*' => Http::response(['id' => 'insp-1', 'outcome' => 'cancelled'], 201)]);
+        $outside = $this->vendor('111', 'Outside Repairs LLC');
+        $old = 'None of our vendors is on the work order any more.';
+        // Sent, then given to an outside vendor and skipped in silence: open or since closed, the app still has its visit.
+        $stranded = $this->workOrderWith([$outside], ['work_order_no' => 44843]);
+        $strandedRow = InspectionAppHandoff::query()->create(['work_order_id' => $stranded->id, 'status' => InspectionAppHandoff::STATUS_SKIPPED, 'sent_at' => now()->subWeeks(2), 'last_error' => $old]);
+        $closedSince = $this->workOrderWith([$outside], ['status' => 'Closed']);
+        $closedRow = InspectionAppHandoff::query()->create(['work_order_id' => $closedSince->id, 'status' => InspectionAppHandoff::STATUS_SKIPPED, 'sent_at' => now()->subWeeks(2), 'last_error' => $old]);
+        // Never sent: the app has nothing to take back.
+        $never = $this->workOrderWith([$outside]);
+        $neverRow = InspectionAppHandoff::query()->create(['work_order_id' => $never->id, 'status' => InspectionAppHandoff::STATUS_SKIPPED, 'last_error' => $old]);
+
+        $this->artisan('inspection-app:push-work-orders --refresh --dry-run')
+            ->expectsOutputToContain('2 skipped before the app was told would be queued')
+            ->assertExitCode(0);
+        Http::assertNothingSent();
+
+        // The queue is sync under test: queued is sent.
+        $this->artisan('inspection-app:push-work-orders --refresh')
+            ->expectsOutputToContain('2 skipped before the app was told queued')
+            ->assertExitCode(0);
+
+        Http::assertSentCount(2);
+        Http::assertSent(fn (Request $request): bool => $request['withdrawn'] === true && $request['work_order']['number'] === 44843);
+        $this->assertStringContainsString('the inspection app was told', $strandedRow->fresh()->last_error);
+        $this->assertStringContainsString('the inspection app was told', $closedRow->fresh()->last_error);
+        $this->assertSame(InspectionAppHandoff::STATUS_SKIPPED, $strandedRow->fresh()->status);
+        $this->assertSame($old, $neverRow->fresh()->last_error);
+
+        $this->artisan('inspection-app:push-work-orders --refresh')
+            ->expectsOutputToContain('0 skipped before the app was told queued')
+            ->assertExitCode(0);
+        Http::assertSentCount(2);
+    }
+
     public function test_the_refresh_of_a_large_list_queues_and_sends_nothing_when_nothing_changed(): void
     {
         Queue::fake();
