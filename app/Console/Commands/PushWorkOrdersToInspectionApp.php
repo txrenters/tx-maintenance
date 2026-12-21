@@ -15,12 +15,17 @@ use Illuminate\Console\Command;
  *
  *   --dry-run         report what would be queued, queue nothing
  *   --work-order=N    hand work order N off right now, synchronously
+ *   --refresh         compare every open work order the app has with what it
+ *                     was last sent, and queue the ones that differ.
+ *                     Scheduled every thirty minutes: it finds what moved no
+ *                     updated_at, a vendor taken off or a new service status.
  */
 class PushWorkOrdersToInspectionApp extends Command
 {
     protected $signature = 'inspection-app:push-work-orders
         {--dry-run : Report what would be queued without queuing anything}
-        {--work-order= : Hand this one work order (by number) off right now}';
+        {--work-order= : Hand this one work order (by number) off right now}
+        {--refresh : Compare every open work order the app has with what it was last sent}';
 
     protected $description = 'Queue work orders for our own crews to the technicians\' inspection app';
 
@@ -37,6 +42,21 @@ class PushWorkOrdersToInspectionApp extends Command
         }
 
         $dryRun = (bool) $this->option('dry-run');
+
+        if ($this->option('refresh')) {
+            $result = $service->refresh($dryRun);
+
+            $this->info(sprintf(
+                '%d open work orders compared, %d %s, %d unchanged.',
+                $result['compared'],
+                $result['queued'],
+                $dryRun ? 'would be queued' : 'queued',
+                $result['unchanged'],
+            ));
+
+            return self::SUCCESS;
+        }
+
         $result = $service->sweep($dryRun);
 
         $this->info(sprintf(

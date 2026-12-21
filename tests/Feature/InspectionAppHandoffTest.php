@@ -11,6 +11,7 @@ use App\Models\Tenants;
 use App\Models\User;
 use App\Models\Vendor;
 use App\Models\WorkOrder;
+use App\Services\InspectionApp\HandoffPayload;
 use App\Services\InspectionApp\HandoffRule;
 use App\Services\InspectionApp\HandoffService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -437,6 +438,133 @@ class InspectionAppHandoffTest extends TestCase
             ->assertExitCode(0);
 
         Queue::assertNothingPushed();
+    }
+
+    // ---- Taken off our crews, and the 30-minute refresh -------------------
+
+    public function test_a_sent_work_order_given_to_an_outside_vendor_is_withdrawn_from_the_app_once(): void
+    {
+        Http::fake(['inspection-api.example.test/*' => Http::response(['id' => 'insp-1', 'outcome' => 'cancelled'], 201)]);
+        $workOrder = $this->workOrderWith([$this->vendor('111', 'Outside Repairs LLC')], ['work_order_no' => 44843]);
+        $row = InspectionAppHandoff::query()->create(['work_order_id' => $workOrder->id, 'status' => InspectionAppHandoff::STATUS_PENDING, 'sent_at' => now()->subDay(), 'external_id' => 'insp-1']);
+
+        app(HandoffService::class)->push($row->id);
+
+        Http::assertSent(fn (Request $request): bool => $request['withdrawn'] === true
+            && $request['vendors'] === [['propertyware_id' => '111', 'name' => 'Outside Repairs LLC', 'in_house' => false]]);
+        $row->refresh();
+        $this->assertSame(InspectionAppHandoff::STATUS_SKIPPED, $row->status);
+        $this->assertStringContainsString('the inspection app was told', $row->last_error);
+
+        // Told once: neither sweep picks a skipped row up again.
+        Queue::fake();
+        $workOrder->touch();
+        $this->artisan('inspection-app:push-work-orders')->assertExitCode(0);
+        $this->artisan('inspection-app:push-work-orders --refresh')->assertExitCode(0);
+        Queue::assertNothingPushed();
+        Http::assertSentCount(1);
+    }
+
+    public function test_an_ordinary_send_does_not_say_withdrawn(): void
+    {
+        Http::fake(['inspection-api.example.test/*' => Http::response(['id' => 'insp-1'], 201)]);
+        $workOrder = $this->workOrderWith([$this->thmp()]);
+        $row = InspectionAppHandoff::query()->create(['work_order_id' => $workOrder->id]);
+
+        app(HandoffService::class)->push($row->id);
+
+        Http::assertSent(fn (Request $request): bool => ! array_key_exists('withdrawn', $request->data()));
+    }
+
+    public function test_taking_our_crew_off_a_sent_work_order_queues_the_withdrawal_at_once_and_putting_it_back_sends_it_again(): void
+    {
+        Queue::fake();
+        $thmp = $this->thmp();
+        $workOrder = $this->workOrderWith([$this->vendor('111', 'Outside Repairs LLC')]);
+        $row = InspectionAppHandoff::query()->create(['work_order_id' => $workOrder->id, 'status' => InspectionAppHandoff::STATUS_SENT, 'sent_at' => now()->subDay()]);
+
+        $this->assertNotNull(app(HandoffService::class)->consider($workOrder->id, 'vendor_change'));
+        Queue::assertPushed(PushWorkOrderToInspectionApp::class, 1);
+        $this->assertSame(InspectionAppHandoff::STATUS_PENDING, $row->fresh()->status);
+
+        // Already told: a second change on the outside vendor's work order sends nothing.
+        $row->forceFill(['status' => InspectionAppHandoff::STATUS_SKIPPED])->save();
+        $this->assertNull(app(HandoffService::class)->consider($workOrder->id, 'vendor_change'));
+        Queue::assertPushed(PushWorkOrderToInspectionApp::class, 1);
+
+        DB::table('work_order_vendors')->insert(['work_order_id' => $workOrder->id, 'vendor_id' => $thmp->id, 'cost_estimate' => 150, 'created_at' => now(), 'updated_at' => now()]);
+        app(HandoffService::class)->consider($workOrder->id, 'vendor_change');
+        Queue::assertPushed(PushWorkOrderToInspectionApp::class, 2);
+        $this->assertSame(InspectionAppHandoff::STATUS_PENDING, $row->fresh()->status);
+    }
+
+    public function test_the_refresh_sends_open_work_orders_that_differ_from_what_was_last_sent_whatever_their_updated_at(): void
+    {
+        Queue::fake();
+        $thmp = $this->thmp();
+        $payload = app(HandoffPayload::class);
+        $sent = fn (WorkOrder $workOrder, array $extra = []) => InspectionAppHandoff::query()->create($extra + [
+            'work_order_id' => $workOrder->id, 'status' => InspectionAppHandoff::STATUS_SENT,
+            'sent_at' => now()->addHour(), 'last_attempt_at' => now()->addHour(),
+            'payload_hash' => $payload->hash($payload->build($workOrder->fresh())),
+        ]);
+
+        $same = $this->workOrderWith([$thmp]);
+        $sent($same);
+        // Its vendor changed underneath it: a pivot row, so updated_at never moved.
+        $regiven = $this->workOrderWith([$thmp]);
+        $sent($regiven);
+        DB::table('work_order_vendors')->where('work_order_id', $regiven->id)->update(['vendor_id' => $this->vendor('111', 'Outside Repairs LLC')->id]);
+        // A new service status, written without touching updated_at.
+        $moved = $this->workOrderWith([$thmp]);
+        $sent($moved);
+        DB::table('work_orders')->where('id', $moved->id)->update(['service_status_id' => ServiceStatus::query()->create(['name' => 'Scheduled', 'description' => 'Scheduled'])->id]);
+        // Closed ones are left out, changed or not.
+        $closed = $this->workOrderWith([$thmp], ['status' => 'Closed']);
+        $sent($closed, ['payload_hash' => 'something-older']);
+        // Refused, held and skipped rows are not the refresh's.
+        $refused = $this->workOrderWith([$thmp]);
+        $sent($refused, ['status' => InspectionAppHandoff::STATUS_FAILED, 'payload_hash' => null]);
+
+        $this->artisan('inspection-app:push-work-orders --refresh --dry-run')
+            ->expectsOutputToContain('3 open work orders compared, 2 would be queued, 1 unchanged')
+            ->assertExitCode(0);
+        Queue::assertNothingPushed();
+
+        $this->artisan('inspection-app:push-work-orders --refresh')
+            ->expectsOutputToContain('3 open work orders compared, 2 queued, 1 unchanged')
+            ->assertExitCode(0);
+
+        Queue::assertPushed(PushWorkOrderToInspectionApp::class, 2);
+        $status = fn (WorkOrder $workOrder) => InspectionAppHandoff::query()->where('work_order_id', $workOrder->id)->value('status');
+        $this->assertSame(InspectionAppHandoff::STATUS_PENDING, $status($regiven));
+        $this->assertSame(InspectionAppHandoff::STATUS_PENDING, $status($moved));
+        $this->assertSame(InspectionAppHandoff::STATUS_SENT, $status($same));
+        $this->assertSame(InspectionAppHandoff::STATUS_SENT, $status($closed));
+        $this->assertSame(InspectionAppHandoff::STATUS_FAILED, $status($refused));
+    }
+
+    public function test_the_refresh_of_a_large_list_queues_and_sends_nothing_when_nothing_changed(): void
+    {
+        Queue::fake();
+        Http::fake();
+        $thmp = $this->thmp();
+        $payload = app(HandoffPayload::class);
+
+        foreach (range(1, 250) as $n) {
+            $workOrder = $this->workOrderWith([$thmp]);
+            InspectionAppHandoff::query()->create([
+                'work_order_id' => $workOrder->id, 'status' => InspectionAppHandoff::STATUS_SENT, 'sent_at' => now(),
+                'payload_hash' => $payload->hash($payload->build($workOrder->fresh())),
+            ]);
+        }
+
+        $this->artisan('inspection-app:push-work-orders --refresh')
+            ->expectsOutputToContain('250 open work orders compared, 0 queued, 250 unchanged')
+            ->assertExitCode(0);
+
+        Queue::assertNothingPushed();
+        Http::assertNothingSent();
     }
 
     public function test_the_sweep_can_push_one_work_order_right_now_by_number(): void

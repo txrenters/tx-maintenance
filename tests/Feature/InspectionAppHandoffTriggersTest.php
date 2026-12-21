@@ -203,9 +203,21 @@ class InspectionAppHandoffTriggersTest extends TestCase
         $events = collect(app(Schedule::class)->events())
             ->filter(fn ($event) => str_contains($event->command ?? '', 'inspection-app:push-work-orders'));
 
-        $this->assertCount(1, $events);
-        $event = $events->first();
+        $this->assertCount(2, $events);
+        $event = $events->first(fn ($event) => ! str_contains($event->command, '--refresh'));
         $this->assertSame('*/5 * * * *', $event->expression);
+        $this->assertTrue($event->runInBackground);
+        $this->assertTrue($event->withoutOverlapping);
+        $this->assertLessThanOrEqual(60, $event->expiresAt);
+    }
+
+    public function test_every_open_work_order_is_compared_every_thirty_minutes_in_the_background(): void
+    {
+        $event = collect(app(Schedule::class)->events())
+            ->first(fn ($event) => str_contains($event->command ?? '', 'inspection-app:push-work-orders --refresh'));
+
+        $this->assertNotNull($event);
+        $this->assertSame('*/30 * * * *', $event->expression);
         $this->assertTrue($event->runInBackground);
         $this->assertTrue($event->withoutOverlapping);
         $this->assertLessThanOrEqual(60, $event->expiresAt);

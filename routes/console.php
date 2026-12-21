@@ -364,3 +364,13 @@ Schedule::command('inspection-app:push-work-orders')
     ->everyFiveMinutes()
     ->withoutOverlapping(30)
     ->runInBackground();
+
+// Every open work order the inspection app has, compared with what it was
+// last sent, and sent again when it differs (the office, 2026-12-21). The
+// sweep above only sees a work order whose own row was written; a vendor
+// taken off or a service status set another way moves no updated_at. Reads
+// this app's tables only, so a run that finds nothing calls nobody.
+Schedule::command('inspection-app:push-work-orders --refresh')
+    ->everyThirtyMinutes()
+    ->withoutOverlapping(30)
+    ->runInBackground();
