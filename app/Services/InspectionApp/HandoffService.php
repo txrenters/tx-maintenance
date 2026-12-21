@@ -11,6 +11,7 @@ use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Str;
 
 /**
  * The mailroom between this app and the technicians' inspection app.
@@ -63,8 +64,12 @@ class HandoffService
 
         $workOrder = WorkOrder::withoutGlobalScopes()->with('vendors')->find($workOrderId);
 
-        if (! $workOrder || ! $this->rule->qualifies($workOrder)) {
+        if (! $workOrder) {
             return null;
+        }
+
+        if (! $this->rule->qualifies($workOrder)) {
+            return $this->withdraw($workOrder, $reason);
         }
 
         $row = InspectionAppHandoff::query()->where('work_order_id', $workOrder->id)->first();
@@ -96,6 +101,30 @@ class HandoffService
         $this->release($row, $this->gate->decide($workOrder));
 
         return $row->refresh();
+    }
+
+    /**
+     * None of our crews is on the work order any more. When the app has it,
+     * queue the one send that tells it so (the office, 2026-12-21, with work
+     * order 44843 given to an outside vendor and still in the app's AI
+     * suggestions). A work order the app never had, or was already told
+     * about, is nothing to send.
+     */
+    private function withdraw(WorkOrder $workOrder, string $reason): ?InspectionAppHandoff
+    {
+        $row = InspectionAppHandoff::query()
+            ->where('work_order_id', $workOrder->id)
+            ->where('status', InspectionAppHandoff::STATUS_SENT)
+            ->first();
+
+        if (! $row) {
+            return null;
+        }
+
+        $row->forceFill(['status' => InspectionAppHandoff::STATUS_PENDING, 'reason' => $reason])->save();
+        PushWorkOrderToInspectionApp::dispatch($row->id)->afterCommit();
+
+        return $row;
     }
 
     /**
@@ -281,17 +310,25 @@ class HandoffService
             return;
         }
 
-        if (! $this->rule->qualifies($workOrder)) {
+        // Ours no longer. The app is told once when it has the work order, so
+        // the visit it made comes off the crews' queue; one it never had is
+        // only skipped.
+        $withdrawn = ! $this->rule->qualifies($workOrder);
+
+        if ($withdrawn && $row->sent_at === null) {
             $row->forceFill(['status' => InspectionAppHandoff::STATUS_SKIPPED, 'last_error' => 'None of our vendors is on the work order any more.'])->save();
 
             return;
         }
 
         // Written before the payload is built, so it rides on this send. A
-        // failed call keeps the last summary, or none.
-        $this->summarizer->refresh($workOrder);
+        // failed call keeps the last summary, or none. Nothing is read for
+        // work that is not ours.
+        if (! $withdrawn) {
+            $this->summarizer->refresh($workOrder);
+        }
 
-        $payload = $this->payload->build($workOrder, $row);
+        $payload = $this->outgoing($workOrder, $row);
         $row->forceFill(['attempts' => $row->attempts + 1, 'last_attempt_at' => now()])->save();
         $requestId = sprintf('txm-wo-%s-%d', $workOrder->work_order_no ?? $workOrder->id, $row->attempts);
 
@@ -327,12 +364,85 @@ class HandoffService
         }
 
         $row->forceFill([
-            'status' => InspectionAppHandoff::STATUS_SENT,
+            'status' => $withdrawn ? InspectionAppHandoff::STATUS_SKIPPED : InspectionAppHandoff::STATUS_SENT,
             'sent_at' => now(),
             'payload_hash' => $this->payload->hash($payload),
-            'external_id' => $this->externalId($answer),
-            'last_error' => null,
+            'external_id' => $this->externalId($answer) ?? $row->external_id,
+            'last_error' => $withdrawn ? 'None of our vendors is on the work order any more; the inspection app was told.' : null,
         ])->save();
+    }
+
+    /**
+     * The envelope as it would go now. `withdrawn` is added only when none
+     * of our crews is on the work order, so every other envelope, and its
+     * fingerprint, reads as it did before the flag existed.
+     *
+     * @return array<string, mixed>
+     */
+    private function outgoing(WorkOrder $workOrder, InspectionAppHandoff $row): array
+    {
+        $payload = $this->payload->build($workOrder, $row);
+
+        return $this->rule->qualifies($workOrder) ? $payload : $payload + ['withdrawn' => true];
+    }
+
+    /**
+     * Every open work order the app has, compared with what it was last
+     * sent, and queued when it differs (the office, 2026-12-21: "a scheduler
+     * that checks every 30 minutes ... for all updates in work order from
+     * maintenance db, except for closed ones"). The sweep above only looks at
+     * work orders whose own row was written since the last send; a vendor,
+     * a note or a service status changed some other way moves no
+     * updated_at, and this is what finds it.
+     *
+     * Reads this app's own tables only: building an envelope to compare
+     * calls no AI and sends nothing. What differs goes through push() like
+     * any other send. Closed work orders are left out; the sweep sends a
+     * closing, which always writes the work order's row.
+     *
+     * @return array{compared: int, queued: int, unchanged: int}
+     */
+    public function refresh(bool $dryRun = false): array
+    {
+        $closed = collect(WorkOrder::CLOSED_STATUSES)->map(fn (string $status): string => Str::lower($status))->all();
+        $compared = 0;
+        $queued = 0;
+
+        InspectionAppHandoff::query()
+            ->where('status', InspectionAppHandoff::STATUS_SENT)
+            ->whereIn('work_order_id', WorkOrder::withoutGlobalScopes()
+                ->select('id')
+                ->where(fn ($open) => $open->whereNull('status')->orWhereRaw('LOWER(TRIM(status)) NOT IN ('.implode(',', array_fill(0, count($closed), '?')).')', $closed)))
+            ->chunkById(100, function ($rows) use (&$compared, &$queued, $dryRun): void {
+                $workOrders = WorkOrder::withoutGlobalScopes()
+                    ->with(['vendors', 'building', 'tenants', 'outsideCustomer', 'service_status'])
+                    ->whereIn('id', $rows->pluck('work_order_id'))
+                    ->get()
+                    ->keyBy('id');
+
+                foreach ($rows as $row) {
+                    $workOrder = $workOrders->get($row->work_order_id);
+
+                    if (! $workOrder) {
+                        continue;
+                    }
+
+                    $compared++;
+
+                    if ($row->payload_hash !== null && $this->payload->hash($this->outgoing($workOrder, $row)) === $row->payload_hash) {
+                        continue;
+                    }
+
+                    $queued++;
+
+                    if (! $dryRun) {
+                        $row->forceFill(['status' => InspectionAppHandoff::STATUS_PENDING, 'reason' => 'refresh'])->save();
+                        PushWorkOrderToInspectionApp::dispatch($row->id)->afterCommit();
+                    }
+                }
+            });
+
+        return ['compared' => $compared, 'queued' => $queued, 'unchanged' => $compared - $queued];
     }
 
     /**
@@ -371,7 +481,7 @@ class HandoffService
             if ($row->status === InspectionAppHandoff::STATUS_SENT && $row->payload_hash !== null) {
                 $workOrder = WorkOrder::withoutGlobalScopes()->find($row->work_order_id);
 
-                if ($workOrder && $this->payload->hash($this->payload->build($workOrder, $row)) === $row->payload_hash) {
+                if ($workOrder && $this->payload->hash($this->outgoing($workOrder, $row)) === $row->payload_hash) {
                     if (! $dryRun) {
                         $row->forceFill(['last_attempt_at' => now()])->save();
                     }
