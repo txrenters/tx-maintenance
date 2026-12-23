@@ -178,6 +178,18 @@ class HandoffPayload
     }
 
     /**
+     * The property the work is at. A work order names its PropertyWare
+     * building (building_id) from the moment it is imported; this app's own
+     * row for that building arrives later, with sync:building-details. In
+     * between -- a home taken on that week -- the work order went out with no
+     * property at all and the inspection app refused it as "not a
+     * Propertyware property" (WO#45099, 11911 Jacaranda Pl, 2026-12-23: the
+     * inspection app had the building; this app did not yet). So the
+     * building's id is sent as the work order holds it, with whatever else
+     * is known here; the inspection app finds the building by that id.
+     *
+     * Null only for a work order at no building: an outside customer's.
+     *
      * @return array<string, mixed>|null
      */
     private function property(WorkOrder $workOrder): ?array
@@ -185,7 +197,27 @@ class HandoffPayload
         $building = $workOrder->building;
 
         if (! $building instanceof Building) {
-            return null;
+            $buildingId = $this->stringOrNull($workOrder->building_id);
+
+            if ($buildingId === null) {
+                return null;
+            }
+
+            return [
+                'propertyware_building_id' => $buildingId,
+                'propertyware_unit_id' => $this->stringOrNull($workOrder->unit_id),
+                'propertyware_lease_id' => $this->stringOrNull($workOrder->lease_id),
+                'portfolio_id' => $this->stringOrNull($workOrder->portfolio_id),
+                'name' => null,
+                'address' => null,
+                'address_cont' => null,
+                'city' => null,
+                'state' => null,
+                'postal_code' => null,
+                'latitude' => null,
+                'longitude' => null,
+                'location' => $this->stringOrNull($workOrder->location),
+            ];
         }
 
         return [
