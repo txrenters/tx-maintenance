@@ -384,6 +384,33 @@ class InspectionAppHandoffTest extends TestCase
         });
     }
 
+    public function test_a_work_order_whose_building_is_not_in_this_app_yet_still_names_its_propertyware_building(): void
+    {
+        Http::fake(['inspection-api.example.test/*' => Http::response(['id' => 'insp-new-home'], 201)]);
+        // A home taken on this week: the work order was imported with its
+        // building's PropertyWare id, and no buildings row has that id yet.
+        $workOrder = $this->workOrderWith([$this->thmp()], [
+            'work_order_no' => 45099,
+            'building_id' => '9988776655',
+            'location' => 'DEMO | 12SAMPLE',
+        ]);
+        $this->assertNull($workOrder->building);
+        $row = InspectionAppHandoff::query()->create(['work_order_id' => $workOrder->id]);
+
+        app(HandoffService::class)->push($row->id);
+
+        Http::assertSent(function (Request $request) {
+            $body = json_decode($request->body(), true);
+            $this->assertFalse($body['work_order']['is_crystal_creek']);
+            $this->assertSame('9988776655', $body['property']['propertyware_building_id']);
+            $this->assertSame('DEMO | 12SAMPLE', $body['property']['location']);
+            $this->assertNull($body['property']['address']);
+            $this->assertNull($body['property']['latitude']);
+
+            return true;
+        });
+    }
+
     // ---- The sweep ------------------------------------------------------
 
     public function test_the_sweep_pushes_pending_rows_and_resends_sent_rows_the_work_order_changed_since(): void
