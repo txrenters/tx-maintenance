@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Middleware\CompressResponse;
+use App\Http\Middleware\EnsurePasswordIsNotEmail;
 use App\Http\Middleware\EnsurePortalToken;
 use App\Http\Middleware\HandleInertiaRequests;
 use App\Http\Middleware\ResolveJobberPortalToken;
@@ -37,6 +38,8 @@ return Application::configure(basePath: dirname(__DIR__))
             UpgradeToHttpsUnderNgrok::class,
             // Staff sessions re-check with the TR Staff Portal every few minutes.
             EnsurePortalSession::class,
+            // Whoever still signs in with their email as the password must set a new one first.
+            EnsurePasswordIsNotEmail::class,
         ]);
 
         // The portal posts signed logout tokens server-to-server; the signature replaces CSRF.

@@ -22,6 +22,7 @@ use App\Http\Controllers\CoordinatorController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\FallbackVendorController;
 use App\Http\Controllers\FeatureUpdatesController;
+use App\Http\Controllers\ForcedPasswordChangeController;
 use App\Http\Controllers\HoaPhotoGalleryController;
 use App\Http\Controllers\HoaViolationController;
 use App\Http\Controllers\ImportTwilioNumberController;
@@ -82,6 +83,12 @@ use Inertia\Inertia;
 
 Route::get('/', function () {
     return Inertia::render('Welcome');
+});
+
+// Where a login whose password is still its email is held until it sets a new one.
+Route::middleware(['auth:sanctum', config('jetstream.auth_session')])->group(function () {
+    Route::get('/password/change', [ForcedPasswordChangeController::class, 'show'])->name('password.change');
+    Route::post('/password/change', [ForcedPasswordChangeController::class, 'update'])->name('password.change.update');
 });
 
 Route::middleware([

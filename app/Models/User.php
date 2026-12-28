@@ -10,6 +10,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
 use Laravel\Fortify\TwoFactorAuthenticatable;
 use Laravel\Jetstream\HasProfilePhoto;
@@ -85,6 +86,28 @@ class User extends Authenticatable
     public function isStaff(): bool
     {
         return $this->hasAnyRole(self::STAFF_ROLES);
+    }
+
+    /**
+     * True while the password is still the account's own email, which is how every
+     * account starts. Such a login must set a new password before doing anything else.
+     */
+    public function passwordIsTheirEmail(): bool
+    {
+        $email = trim((string) $this->email);
+        $password = (string) $this->getAuthPassword();
+
+        if ($email === '' || $password === '') {
+            return false;
+        }
+
+        foreach (array_unique([$email, mb_strtolower($email)]) as $candidate) {
+            if (Hash::check($candidate, $password)) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /**
