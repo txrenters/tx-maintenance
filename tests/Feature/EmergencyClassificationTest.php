@@ -26,7 +26,7 @@ class EmergencyClassificationTest extends TestCase
 
     public function test_emergency_signals_auto_apply_the_emergency_flag_to_an_unclassified_work_order(): void
     {
-        $user = User::factory()->create();
+        $user = User::factory()->staff()->create();
         $serviceStatus = $this->newServiceStatus();
 
         $workOrder = WorkOrder::factory()->create([
@@ -53,7 +53,7 @@ class EmergencyClassificationTest extends TestCase
 
     public function test_manual_emergency_classification_is_never_overwritten(): void
     {
-        $user = User::factory()->create();
+        $user = User::factory()->staff()->create();
         $serviceStatus = $this->newServiceStatus();
 
         $workOrder = WorkOrder::factory()->create([
@@ -73,7 +73,7 @@ class EmergencyClassificationTest extends TestCase
 
     public function test_non_emergency_text_labels_the_work_order_non_emergency(): void
     {
-        $user = User::factory()->create();
+        $user = User::factory()->staff()->create();
         $serviceStatus = $this->newServiceStatus();
 
         $workOrder = WorkOrder::factory()->create([
@@ -93,7 +93,7 @@ class EmergencyClassificationTest extends TestCase
 
     public function test_ambiguous_hvac_signal_is_labeled_emergency(): void
     {
-        $user = User::factory()->create();
+        $user = User::factory()->staff()->create();
         $serviceStatus = $this->newServiceStatus();
 
         // Loss of A/C: the fallback leans toward flagging (missing a real
@@ -116,7 +116,7 @@ class EmergencyClassificationTest extends TestCase
 
     public function test_auto_applied_assessment_is_marked_and_payload_includes_work_order_state(): void
     {
-        $user = User::factory()->create();
+        $user = User::factory()->staff()->create();
         $serviceStatus = $this->newServiceStatus();
 
         $workOrder = WorkOrder::factory()->create([
@@ -136,7 +136,7 @@ class EmergencyClassificationTest extends TestCase
 
     public function test_low_confidence_assessment_is_still_auto_applied(): void
     {
-        $user = User::factory()->create();
+        $user = User::factory()->staff()->create();
         $serviceStatus = $this->newServiceStatus();
 
         $workOrder = WorkOrder::factory()->create([
@@ -187,7 +187,7 @@ class EmergencyClassificationTest extends TestCase
 
     public function test_emergency_auto_apply_creates_a_staff_alert_once(): void
     {
-        $user = User::factory()->create();
+        $user = User::factory()->staff()->create();
         $serviceStatus = $this->newServiceStatus();
 
         $workOrder = WorkOrder::factory()->create([
@@ -221,7 +221,7 @@ class EmergencyClassificationTest extends TestCase
 
     public function test_staff_emergency_change_creates_an_alert(): void
     {
-        $user = User::factory()->create();
+        $user = User::factory()->staff()->create();
         $serviceStatus = $this->newServiceStatus();
 
         $workOrder = WorkOrder::factory()->create([
@@ -243,7 +243,7 @@ class EmergencyClassificationTest extends TestCase
 
     public function test_non_emergency_classification_creates_no_alert(): void
     {
-        $user = User::factory()->create();
+        $user = User::factory()->staff()->create();
         $serviceStatus = $this->newServiceStatus();
 
         $workOrder = WorkOrder::factory()->create([
@@ -266,7 +266,7 @@ class EmergencyClassificationTest extends TestCase
 
     public function test_auto_apply_regenerates_pending_tasks_like_the_manual_toggle(): void
     {
-        $user = User::factory()->create();
+        $user = User::factory()->staff()->create();
         $serviceStatus = $this->newServiceStatus();
 
         $workOrder = WorkOrder::factory()->create([

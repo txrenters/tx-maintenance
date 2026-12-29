@@ -30,7 +30,7 @@ class WorkOrderAutomationToggleTest extends TestCase
 
     public function test_toggling_pauses_and_resumes_a_channel(): void
     {
-        $user = User::factory()->create();
+        $user = User::factory()->staff()->create();
         $workOrder = WorkOrder::factory()->create();
 
         $this->actingAs($user)
@@ -48,7 +48,7 @@ class WorkOrderAutomationToggleTest extends TestCase
 
     public function test_channels_are_independent(): void
     {
-        $user = User::factory()->create();
+        $user = User::factory()->staff()->create();
         $workOrder = WorkOrder::factory()->create();
 
         $this->actingAs($user)->patch(route('work_order.automation.toggle', $workOrder), ['channel' => 'owner', 'paused' => true]);
@@ -62,7 +62,7 @@ class WorkOrderAutomationToggleTest extends TestCase
 
     public function test_show_returns_the_paused_channels(): void
     {
-        $user = User::factory()->create();
+        $user = User::factory()->staff()->create();
         $workOrder = WorkOrder::factory()->create(['paused_automations' => ['owner']]);
 
         $this->actingAs($user)
@@ -73,7 +73,7 @@ class WorkOrderAutomationToggleTest extends TestCase
 
     public function test_an_unknown_channel_is_rejected(): void
     {
-        $user = User::factory()->create();
+        $user = User::factory()->staff()->create();
         $workOrder = WorkOrder::factory()->create();
 
         $this->actingAs($user)

@@ -170,7 +170,7 @@ class ImportAllVendorsCommand extends Command
                 'name' => $name,
                 'phone' => $phone,
                 'address' => $address,
-                'password' => bcrypt($email),
+                'password' => User::unknownPassword(),
             ]);
         }
 

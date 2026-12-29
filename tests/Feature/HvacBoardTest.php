@@ -33,7 +33,7 @@ class HvacBoardTest extends TestCase
      */
     private function boardWorkOrderNumbers(string $routeName, string $component, array $query = []): array
     {
-        $response = $this->actingAs(User::factory()->create())->get(route($routeName, $query), [
+        $response = $this->actingAs(User::factory()->staff()->create())->get(route($routeName, $query), [
             'X-Inertia' => 'true',
             'X-Inertia-Version' => hash_file('xxh128', public_path('build/manifest.json')),
             'X-Inertia-Partial-Component' => $component,

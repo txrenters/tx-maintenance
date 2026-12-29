@@ -105,7 +105,7 @@ class HoaViolationIntakeTest extends TestCase
         $this->travelTo(Carbon::parse('2026-07-20 09:00:00'));
 
         $building = $this->building();
-        $user = User::factory()->create();
+        $user = User::factory()->staff()->create();
 
         $this->actingAs($user)
             ->post(route('work_orders.hoa.store'), [
@@ -145,7 +145,7 @@ class HoaViolationIntakeTest extends TestCase
         $this->travelTo(Carbon::parse('2026-07-07 09:00:00'));
 
         $building = $this->building();
-        $user = User::factory()->create();
+        $user = User::factory()->staff()->create();
 
         // Notice says "resolve by 7/28/2026" — plenty of room — so the tenant
         // still runs the standard 5-business-day window.
@@ -180,7 +180,7 @@ class HoaViolationIntakeTest extends TestCase
         $this->travelTo(Carbon::parse('2026-08-04 09:00:00'));
 
         $building = $this->building();
-        $user = User::factory()->create();
+        $user = User::factory()->staff()->create();
 
         $this->actingAs($user)
             ->post(route('work_orders.hoa.store'), [
@@ -214,7 +214,7 @@ class HoaViolationIntakeTest extends TestCase
         $this->travelTo(Carbon::parse('2026-08-04 09:00:00'));
 
         $building = $this->building();
-        $user = User::factory()->create();
+        $user = User::factory()->staff()->create();
 
         // An association demanding it fixed by Thursday must not be escalated
         // the following Tuesday, by which point the deadline has already blown.
@@ -248,7 +248,7 @@ class HoaViolationIntakeTest extends TestCase
         $this->travelTo(Carbon::parse('2026-08-18 09:00:00'));
 
         $building = $this->building();
-        $user = User::factory()->create();
+        $user = User::factory()->staff()->create();
 
         $this->actingAs($user)
             ->post(route('work_orders.hoa.store'), [
@@ -277,7 +277,7 @@ class HoaViolationIntakeTest extends TestCase
 
         $first = $this->building(7001, '10107 Mariposa Green Ct');
         $second = $this->building(7002, '2803 Briar Breeze Dr');
-        $user = User::factory()->create();
+        $user = User::factory()->staff()->create();
 
         $this->actingAs($user)
             ->post(route('work_orders.hoa.store'), [
@@ -374,7 +374,7 @@ class HoaViolationIntakeTest extends TestCase
         $this->mockPropertyWare(null);
 
         $building = $this->building();
-        $user = User::factory()->create();
+        $user = User::factory()->staff()->create();
 
         // Staff categorized this one by hand, so it shows on the HOA board but
         // carries no token — a new notice must still get its own work order
@@ -416,7 +416,7 @@ class HoaViolationIntakeTest extends TestCase
         ]);
 
         $building = $this->building();
-        $user = User::factory()->create();
+        $user = User::factory()->staff()->create();
 
         $this->actingAs($user)
             ->post(route('work_orders.hoa.store'), [
@@ -461,7 +461,7 @@ class HoaViolationIntakeTest extends TestCase
         $this->app->instance(PropertyWareService::class, $mock);
 
         $building = $this->building();
-        $user = User::factory()->create();
+        $user = User::factory()->staff()->create();
 
         $this->actingAs($user)
             ->post(route('work_orders.hoa.store'), [
@@ -509,7 +509,7 @@ class HoaViolationIntakeTest extends TestCase
         $mock->shouldReceive('updateServiceStatus')->andReturn(true);
         $this->app->instance(PropertyWareService::class, $mock);
 
-        $user = User::factory()->create();
+        $user = User::factory()->staff()->create();
 
         $this->actingAs($user)
             ->post(route('work_orders.hoa.store'), [
@@ -533,7 +533,7 @@ class HoaViolationIntakeTest extends TestCase
         $this->mockPropertyWare(null);
 
         $building = $this->building();
-        $user = User::factory()->create();
+        $user = User::factory()->staff()->create();
 
         $response = $this->actingAs($user)
             ->post(route('work_orders.hoa.store'), [
@@ -604,7 +604,7 @@ class HoaViolationIntakeTest extends TestCase
         $building = $this->building();
         $existing = $this->openViolation($building, '2026-07-30');
 
-        $user = User::factory()->create();
+        $user = User::factory()->staff()->create();
 
         // No attach_to_work_order_id: staff left the default, "new work order".
         // A later letter about something else must not disappear into the
@@ -648,7 +648,7 @@ class HoaViolationIntakeTest extends TestCase
         $building = $this->building();
         $existing = $this->openViolation($building, '2026-07-30');
 
-        $user = User::factory()->create();
+        $user = User::factory()->staff()->create();
 
         $this->actingAs($user)
             ->post(route('work_orders.hoa.store'), [
@@ -685,7 +685,7 @@ class HoaViolationIntakeTest extends TestCase
         // the reason reaches the screen instead of a silent redirect.
         $existing->update(['status' => 'Closed']);
 
-        $user = User::factory()->create();
+        $user = User::factory()->staff()->create();
 
         $this->actingAs($user)
             ->post(route('work_orders.hoa.store'), [
@@ -720,7 +720,7 @@ class HoaViolationIntakeTest extends TestCase
             ],
         ]);
 
-        $user = User::factory()->create();
+        $user = User::factory()->staff()->create();
 
         $this->actingAs($user)
             ->postJson(route('work_orders.hoa.detect'), [
@@ -766,7 +766,7 @@ class HoaViolationIntakeTest extends TestCase
             ],
         ]);
 
-        $user = User::factory()->create();
+        $user = User::factory()->staff()->create();
 
         $response = $this->actingAs($user)
             ->postJson(route('work_orders.hoa.detect'), [
@@ -786,7 +786,7 @@ class HoaViolationIntakeTest extends TestCase
         $this->mockPropertyWare(null);
 
         $building = $this->building();
-        $user = User::factory()->create();
+        $user = User::factory()->staff()->create();
 
         // A phone photo of the notice is a valid upload, not just a PDF.
         $this->actingAs($user)
@@ -805,7 +805,7 @@ class HoaViolationIntakeTest extends TestCase
     public function test_an_unsupported_file_type_is_rejected(): void
     {
         $building = $this->building();
-        $user = User::factory()->create();
+        $user = User::factory()->staff()->create();
 
         $this->actingAs($user)
             ->post(route('work_orders.hoa.store'), [
@@ -828,7 +828,7 @@ class HoaViolationIntakeTest extends TestCase
         ]);
 
         $building = $this->building();
-        $user = User::factory()->create();
+        $user = User::factory()->staff()->create();
 
         $this->actingAs($user)
             ->post(route('work_orders.hoa.store'), [
@@ -860,7 +860,7 @@ class HoaViolationIntakeTest extends TestCase
         $this->mockPropertyWare(null);
 
         $building = $this->building();
-        $user = User::factory()->create();
+        $user = User::factory()->staff()->create();
 
         $this->actingAs($user)
             ->post(route('work_orders.hoa.store'), [
@@ -886,7 +886,7 @@ class HoaViolationIntakeTest extends TestCase
         ]);
 
         $building = $this->building();
-        $user = User::factory()->create();
+        $user = User::factory()->staff()->create();
 
         // A photographed notice is the same document as a scanned one and
         // belongs in PropertyWare's DOCS just the same. Gating the push on

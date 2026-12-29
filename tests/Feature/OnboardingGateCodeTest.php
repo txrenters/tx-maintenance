@@ -9,6 +9,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Factory as HttpFactory;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Bus;
+use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\Http;
 use Tests\TestCase;
 
@@ -61,6 +62,50 @@ class OnboardingGateCodeTest extends TestCase
     {
         Http::swap(new HttpFactory);
         Http::preventStrayRequests();
+    }
+
+    /** What the property search hands an owner who found their building. */
+    private function updateKey(int $buildingId, int $daysLeft = 1): string
+    {
+        return Crypt::encryptString(json_encode([
+            'onboarding_building' => (string) $buildingId,
+            'until' => now()->addDays($daysLeft)->getTimestamp(),
+        ]));
+    }
+
+    public function test_only_someone_who_found_the_building_can_change_it(): void
+    {
+        $refused = [
+            'no key' => ['updateKey' => null],
+            'made-up key' => ['updateKey' => 'abc'],
+            'key of another building' => ['updateKey' => $this->updateKey(1)],
+            'expired key' => ['updateKey' => $this->updateKey(self::BUILDING_ID, -1)],
+            'another building in the data' => ['propertywareData' => ['entityId' => 1] + $this->validPayload()['propertywareData']],
+        ];
+
+        foreach ($refused as $case => $change) {
+            $this->assertSame(403, $this->postJson(self::ENDPOINT, array_merge($this->validPayload(), $change))->status(), $case);
+        }
+
+        Http::assertNothingSent();
+    }
+
+    public function test_the_property_search_needs_all_three_answers_and_hands_out_a_working_key(): void
+    {
+        $this->resetHttpFakes();
+        Http::fake([
+            'app.propertyware.com/*' => Http::response(['records' => [[0, 0, 'Oak House', 0, 0, self::BUILDING_ID, 'Pat Owner', '(555) 555-0100', '', '']]]),
+            'api.propertyware.com/pw/api/rest/v1/buildings/customfields' => Http::response(['success' => true]),
+            'api.propertyware.com/*' => Http::response($this->buildingData()),
+        ]);
+
+        $this->postJson('/api/search-building', ['propertyName' => '', 'fullName' => '', 'contactNumber' => ''])->assertUnprocessable();
+        Http::assertNothingSent();
+
+        $key = $this->postJson('/api/search-building', ['propertyName' => 'Oak House', 'fullName' => 'Pat Owner', 'contactNumber' => '555-555-0100'])
+            ->assertOk()->json('buildings.0.update_key');
+
+        $this->postJson(self::ENDPOINT, array_merge($this->validPayload(), ['updateKey' => $key]))->assertOk();
     }
 
     public function test_gate_and_sprinkler_answers_reach_propertyware_unchanged(): void
@@ -602,6 +647,7 @@ class OnboardingGateCodeTest extends TestCase
     private function validPayload(array $formOverrides = [], ?array $fieldSetDTOS = null): array
     {
         return [
+            'updateKey' => $this->updateKey(self::BUILDING_ID),
             'propertywareData' => [
                 'entityId' => self::BUILDING_ID,
                 'fieldSetDTOS' => $fieldSetDTOS ?? [

@@ -7,6 +7,7 @@ use App\Models\Technician;
 use App\Models\WorkOrderNotes;
 use App\Services\ActivityBoards;
 use App\Services\HvacBoardNewCounter;
+use App\Services\Security\BotCheck;
 use App\Services\UnreadThreadCounter;
 use Illuminate\Http\Request;
 use Inertia\Middleware;
@@ -119,6 +120,8 @@ class HandleInertiaRequests extends Middleware
             'note_technicians' => fn () => WorkOrderNotes::asksTechnicianOf($request->user())
                 ? Technician::noteAuthorOptions()
                 : [],
+            // Null while the check on the sign-in forms is off; see BotCheck.
+            'botCheckSiteKey' => app(BotCheck::class)->siteKey(),
             // Shows "Staff: sign in with TR Staff Portal" on the login page.
             'portalEnabled' => (bool) config('portal.enabled'),
         ]);

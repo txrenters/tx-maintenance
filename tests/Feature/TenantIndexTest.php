@@ -15,7 +15,7 @@ class TenantIndexTest extends TestCase
 
     public function test_index_paginates_distinct_tenant_contact_records_on_sqlite(): void
     {
-        $user = User::factory()->create();
+        $user = User::factory()->staff()->create();
         Tenants::factory()->count(2)->create([
             'first_name' => 'Jane',
             'last_name' => 'Resident',

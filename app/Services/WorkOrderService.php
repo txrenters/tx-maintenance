@@ -221,7 +221,7 @@ class WorkOrderService
         if (! $user) {
             // bcrypt is expensive (~200ms); only hash when actually creating a
             // user instead of computing a throwaway hash for every work order.
-            $data['password'] = bcrypt($data['email']);
+            $data['password'] = User::unknownPassword();
 
             $user = User::create($data);
             $user->assignRole($role);

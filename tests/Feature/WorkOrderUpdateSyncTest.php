@@ -41,7 +41,7 @@ class WorkOrderUpdateSyncTest extends TestCase
             '*' => Http::response([], 200),
         ]);
 
-        $user = User::factory()->create();
+        $user = User::factory()->staff()->create();
         $workOrder = $this->makeWorkOrder();
 
         $response = $this->actingAs($user)->put(route('work_orders.update', $workOrder), [
@@ -58,7 +58,7 @@ class WorkOrderUpdateSyncTest extends TestCase
     {
         Http::fake(); // every PropertyWare call returns 200
 
-        $user = User::factory()->create();
+        $user = User::factory()->staff()->create();
         $workOrder = $this->makeWorkOrder();
 
         $response = $this->actingAs($user)->put(route('work_orders.update', $workOrder), [

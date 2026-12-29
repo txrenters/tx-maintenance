@@ -22,6 +22,12 @@ class InvoiceScope implements Scope
             return;
         }
 
+        if (! $user->hasRecordsToSee()) {
+            $builder->whereRaw('1 = 0');
+
+            return;
+        }
+
         if ($user->hasRole('vendor') && $user->vendor) {
             $builder->where('vendor_id', $user->vendor->id);
         }

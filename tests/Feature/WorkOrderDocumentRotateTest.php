@@ -51,7 +51,7 @@ class WorkOrderDocumentRotateTest extends TestCase
 
     private function rotate(WorkOrderDocuments $document, string $direction, ?User $as = null)
     {
-        return $this->actingAs($as ?? User::factory()->create())
+        return $this->actingAs($as ?? User::factory()->staff()->create())
             ->from('/work-order')
             ->post(route('api.work_order_documents.rotate', $document), ['direction' => $direction]);
     }
@@ -112,7 +112,7 @@ class WorkOrderDocumentRotateTest extends TestCase
         $document = $this->photoDocument(null, ['rotation' => 90]);
         $this->mockDownload($this->photoBytes());
 
-        $response = $this->actingAs(User::factory()->create())
+        $response = $this->actingAs(User::factory()->staff()->create())
             ->get(route('api.work_order_documents.download', $document));
 
         $response->assertOk();
@@ -132,7 +132,7 @@ class WorkOrderDocumentRotateTest extends TestCase
         $document = $this->photoDocument(null, ['rotation' => 180]);
         $this->mockDownload($this->photoBytes());
 
-        $bytes = $this->actingAs(User::factory()->create())
+        $bytes = $this->actingAs(User::factory()->staff()->create())
             ->get(route('api.work_order_documents.download', $document))
             ->getContent();
 
@@ -148,7 +148,7 @@ class WorkOrderDocumentRotateTest extends TestCase
         $original = $this->photoBytes();
         $this->mockDownload($original);
 
-        $bytes = $this->actingAs(User::factory()->create())
+        $bytes = $this->actingAs(User::factory()->staff()->create())
             ->get(route('api.work_order_documents.download', $document))
             ->getContent();
 
@@ -161,7 +161,7 @@ class WorkOrderDocumentRotateTest extends TestCase
         $document = $this->photoDocument(null, ['file_type' => 'application/octet-stream', 'rotation' => 90]);
         $this->mockDownload($this->photoBytes(), 'application/octet-stream');
 
-        $response = $this->actingAs(User::factory()->create())
+        $response = $this->actingAs(User::factory()->staff()->create())
             ->get(route('api.work_order_documents.download', $document));
 
         $response->assertHeader('Content-Type', 'image/png');
@@ -174,7 +174,7 @@ class WorkOrderDocumentRotateTest extends TestCase
         $document = $this->photoDocument(null, ['rotation' => 90]);
         $this->mockDownload('not really a png');
 
-        $response = $this->actingAs(User::factory()->create())
+        $response = $this->actingAs(User::factory()->staff()->create())
             ->get(route('api.work_order_documents.download', $document));
 
         $response->assertOk();
@@ -230,7 +230,7 @@ class WorkOrderDocumentRotateTest extends TestCase
         $workOrder = WorkOrder::factory()->create();
         $this->photoDocument($workOrder, ['rotation' => 270]);
 
-        $this->actingAs(User::factory()->create())
+        $this->actingAs(User::factory()->staff()->create())
             ->getJson(route('api.attachments.show', $workOrder))
             ->assertOk()
             ->assertJsonPath('documents.0.rotation', 270);

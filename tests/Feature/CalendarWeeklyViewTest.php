@@ -38,7 +38,7 @@ class CalendarWeeklyViewTest extends TestCase
 
     public function test_calendar_renders_the_weekly_card_view_for_a_given_week(): void
     {
-        $user = User::factory()->create();
+        $user = User::factory()->staff()->create();
 
         // Sunday of the target week, plus a schedule mid-week.
         $weekStart = Carbon::create(2026, 7, 12, 0, 0, 0, 'America/Chicago'); // a Sunday
@@ -60,7 +60,7 @@ class CalendarWeeklyViewTest extends TestCase
 
     public function test_calendar_excludes_schedules_outside_the_visible_week(): void
     {
-        $user = User::factory()->create();
+        $user = User::factory()->staff()->create();
 
         // Schedule falls in the following week — must not appear for this one.
         $this->schedule('2026-07-22');
@@ -76,7 +76,7 @@ class CalendarWeeklyViewTest extends TestCase
 
     public function test_card_location_uses_the_building_street_address(): void
     {
-        $user = User::factory()->create();
+        $user = User::factory()->staff()->create();
 
         // Building linked to the work order via building_id -> propertyware_id.
         $building = Building::query()->create([
@@ -106,7 +106,7 @@ class CalendarWeeklyViewTest extends TestCase
 
     public function test_calendar_filters_the_week_by_search_term(): void
     {
-        $user = User::factory()->create();
+        $user = User::factory()->staff()->create();
 
         $this->schedule('2026-07-14', ['title' => 'Furnace tune-up']);
         $this->schedule('2026-07-16', ['title' => 'Roof leak repair']);

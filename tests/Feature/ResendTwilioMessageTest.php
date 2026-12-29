@@ -10,6 +10,7 @@ use App\Models\JobberClient;
 use App\Models\JobberProperty;
 use App\Models\JobberTextMessage;
 use App\Models\ServiceStatus;
+use App\Models\User;
 use App\Models\WorkOrder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Queue;
@@ -41,7 +42,7 @@ class ResendTwilioMessageTest extends TestCase
             'twilio_error_message' => 'Unknown destination handset',
         ]);
 
-        $response = $this->postJson("/api/conversations/{$original->id}/resend");
+        $response = $this->actingAs(User::factory()->staff()->create())->postJson("/api/conversations/{$original->id}/resend");
 
         $response->assertOk()
             ->assertJsonPath('success', true);
@@ -78,7 +79,7 @@ class ResendTwilioMessageTest extends TestCase
             'twilio_error_message' => 'Unknown error',
         ]);
 
-        $response = $this->postJson("/api/jobber-text-messages/{$original->id}/resend");
+        $response = $this->actingAs(User::factory()->staff()->create())->postJson("/api/jobber-text-messages/{$original->id}/resend");
 
         $response->assertOk()
             ->assertJsonPath('success', true);
@@ -114,7 +115,7 @@ class ResendTwilioMessageTest extends TestCase
             'twilio_status' => 'delivered',
         ]);
 
-        $response = $this->postJson("/api/conversations/{$delivered->id}/resend");
+        $response = $this->actingAs(User::factory()->staff()->create())->postJson("/api/conversations/{$delivered->id}/resend");
 
         $response->assertStatus(422)
             ->assertJsonPath('error', 'Only failed or undelivered messages can be resent.');

@@ -505,7 +505,7 @@ class WorkOrderNotesTest extends TestCase
 
         $this->actingAs($tenantUser)
             ->post(route('api.work_order_notes.push', $note))
-            ->assertForbidden();
+            ->assertNotFound();
     }
 
     public function test_a_propertyware_note_is_edited_there_before_it_is_saved_here(): void
@@ -683,7 +683,9 @@ class WorkOrderNotesTest extends TestCase
         $user = User::factory()->create();
         $user->assignRole('owner');
 
+        $owner = Owner::factory()->create(['user_id' => $user->id]);
         $workOrder = WorkOrder::factory()->create();
+        $workOrder->owners()->attach($owner->id);
         $this->jobberNote($workOrder);
 
         $this->actingAs($user)

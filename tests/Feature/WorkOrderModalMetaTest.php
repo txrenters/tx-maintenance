@@ -12,7 +12,7 @@ class WorkOrderModalMetaTest extends TestCase
 
     public function test_modal_meta_returns_supporting_lists(): void
     {
-        $user = User::factory()->create();
+        $user = User::factory()->staff()->create();
 
         $response = $this->actingAs($user)->getJson(route('api.work_order_modal.meta'));
 

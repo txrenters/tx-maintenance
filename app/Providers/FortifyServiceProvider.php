@@ -6,18 +6,25 @@ use App\Actions\Fortify\CreateNewUser;
 use App\Actions\Fortify\ResetUserPassword;
 use App\Actions\Fortify\UpdateUserPassword;
 use App\Actions\Fortify\UpdateUserProfileInformation;
+use App\Http\Controllers\Auth\PasswordResetLinkController;
 use App\Models\User;
 use App\PortalSso\StaffAccounts;
+use App\Services\Security\PasswordGuessLimit;
+use Illuminate\Auth\Events\Login;
+use Illuminate\Auth\Events\PasswordReset;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 use Laravel\Fortify\Contracts\LoginResponse as LoginResponseContract;
 use Laravel\Fortify\Contracts\LogoutResponse as LogoutResponseContract;
 use Laravel\Fortify\Fortify;
+use Laravel\Fortify\Http\Controllers\PasswordResetLinkController as FortifyPasswordResetLinkController;
 
 class FortifyServiceProvider extends ServiceProvider
 {
@@ -26,6 +33,8 @@ class FortifyServiceProvider extends ServiceProvider
      */
     public function register(): void
     {
+        $this->app->bind(FortifyPasswordResetLinkController::class, PasswordResetLinkController::class);
+
         $this->app->singleton(LoginResponseContract::class, function () {
             return new class implements LoginResponseContract
             {
@@ -74,10 +83,47 @@ class FortifyServiceProvider extends ServiceProvider
         // owners are unaffected. Every failure gets Fortify's one generic message, and the
         // password is always checked, so neither the answer nor its timing reveals staff.
         Fortify::authenticateUsing(function (Request $request) {
-            $user = User::where('email', $request->input(Fortify::username()))->first();
-            $valid = $user !== null && Hash::check((string) $request->input('password'), $user->password);
+            $email = Str::lower(trim((string) $request->input(Fortify::username())));
+            $password = (string) $request->input('password');
+            $guesses = app(PasswordGuessLimit::class);
 
-            return $valid && ! StaffAccounts::mustUsePortal($user) ? $user : null;
+            // Someone is guessing this email's password from many networks; the password is not looked at.
+            if ($guesses->refuses($request, $email)) {
+                throw ValidationException::withMessages([Fortify::username() => PasswordGuessLimit::MESSAGE]);
+            }
+
+            // Refused whether or not it is right, and before any account is looked up,
+            // so the answer never says if one exists.
+            if (Str::lower(trim($password)) === $email) {
+                $guesses->recordFailure($email);
+
+                throw ValidationException::withMessages([
+                    Fortify::username() => 'Your email address can no longer be your password. Use "Forgot your password?" to choose a new one.',
+                ]);
+            }
+
+            // The database also matches accented spellings, which would each get their own limit.
+            $user = User::where('email', $email)->first();
+            $valid = $user !== null
+                && Str::lower(trim((string) $user->email)) === $email
+                && Hash::check($password, $user->password);
+
+            if (! $valid || StaffAccounts::mustUsePortal($user)) {
+                $guesses->recordFailure($email);
+
+                return null;
+            }
+
+            return $user;
+        });
+
+        Event::listen(function (Login $event): void {
+            app(PasswordGuessLimit::class)->rememberSignIn((string) $event->user->email, request()->ip());
+        });
+
+        // Someone else's guessing must not keep the owner out of their new password.
+        Event::listen(function (PasswordReset $event): void {
+            app(PasswordGuessLimit::class)->trust((string) $event->user->email, request()->ip());
         });
 
         RateLimiter::for('login', function (Request $request) {

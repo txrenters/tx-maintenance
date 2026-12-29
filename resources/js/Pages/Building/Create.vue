@@ -2153,6 +2153,7 @@ const submitForm = async () => {
             `/api/buildings/${buildingInfo.id}/update-custom-fields`,
             {
                 propertywareData: requestBody,
+                updateKey: building.value?.update_key,
                 formData: form,
                 signature: signatureData,
                 ownerName: fullName.value,

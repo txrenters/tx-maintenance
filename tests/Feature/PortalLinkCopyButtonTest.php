@@ -206,13 +206,13 @@ class PortalLinkCopyButtonTest extends TestCase
         $owner = $this->owner('Olivia', 100);
         $workOrder->owners()->attach($owner->id);
 
-        // A tenant login with no tenant record cannot see any work order
+        // A login with no matching record cannot see any work order
         // (WorkOrderScope fails closed), so it is a 404 before the staff check.
         $outsiders = [
-            'vendor' => 403,
-            'owner' => 403,
+            'vendor' => 404,
+            'owner' => 404,
             'tenant' => 404,
-            'no role' => 403,
+            'no role' => 404,
         ];
 
         foreach ($outsiders as $role => $status) {

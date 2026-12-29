@@ -369,7 +369,7 @@ class TenantEasyFixReplyJudgeTest extends TestCase
             'generated_at' => now(),
         ]);
 
-        $response = $this->actingAs(User::factory()->create())
+        $response = $this->actingAs(User::factory()->staff()->create())
             ->getJson(route('work_orders.recommendation.show', $workOrder))
             ->assertOk();
 

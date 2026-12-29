@@ -7,7 +7,9 @@ use App\Jobs\GenerateOnboardingPdfJob;
 use App\Jobs\GenerateW9PdfJob;
 use App\Models\Building;
 use Carbon\Carbon;
+use Illuminate\Contracts\Encryption\DecryptException;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 use Inertia\Response;
@@ -106,6 +108,13 @@ class BuildingController extends Controller
 
     public function searchBuilding(Request $request)
     {
+        // All three must be real: an empty one would match every building.
+        $request->validate([
+            'propertyName' => ['required', 'string', 'min:3'],
+            'fullName' => ['required', 'string', 'min:3'],
+            'contactNumber' => ['required', 'string', 'regex:/^(\D*\d){10}\D*$/'],
+        ]);
+
         $response = Http::get('https://app.propertyware.com/pw/00a/4286939136/JSON?fzqyTfsI&shardKey=182255624');
 
         if ($response->failed()) {
@@ -154,7 +163,7 @@ class BuildingController extends Controller
             $response = $this->getBuilding($buildingId);
 
             if ($response['success']) {
-                $buildings[] = $response['building'];
+                $buildings[] = $response['building'] + ['update_key' => $this->updateKey($buildingId)];
                 Log::info('Building found:', ['building' => $response['building']]);
             }
         }
@@ -171,6 +180,13 @@ class BuildingController extends Controller
     public function updateCustomFields(UpdateBuildingCustomFieldsRequest $request, $buildingId)
     {
         $validated = $request->validated();
+
+        if (! $this->mayUpdate($request, $buildingId)) {
+            return response()->json([
+                'error' => 'Property not confirmed',
+                'message' => 'Please reload the page and search for your property again, then submit. Your answers are saved on this device.',
+            ], 403);
+        }
 
         try {
             $propertywareData = $request->input('propertywareData');
@@ -259,6 +275,31 @@ class BuildingController extends Controller
                 'details' => $e->getMessage(),
             ], 500);
         }
+    }
+
+    /**
+     * Proof that this visitor found the building by its name, owner and phone.
+     * Good for 30 days, so an owner can finish the form later.
+     */
+    private function updateKey(int|string $buildingId): string
+    {
+        return Crypt::encryptString(json_encode([
+            'onboarding_building' => (string) $buildingId,
+            'until' => now()->addDays(30)->getTimestamp(),
+        ]));
+    }
+
+    private function mayUpdate(Request $request, int|string $buildingId): bool
+    {
+        try {
+            $key = json_decode(Crypt::decryptString((string) $request->input('updateKey')), true);
+        } catch (DecryptException) {
+            return false;
+        }
+
+        return ($key['onboarding_building'] ?? null) === (string) $buildingId
+            && (string) $request->input('propertywareData.entityId') === (string) $buildingId
+            && ($key['until'] ?? 0) > now()->getTimestamp();
     }
 
     private function getBuilding($buildingId)

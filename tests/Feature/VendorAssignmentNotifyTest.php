@@ -36,7 +36,7 @@ class VendorAssignmentNotifyTest extends TestCase
 
     private function notify(WorkOrder $workOrder, Vendor $vendor)
     {
-        return $this->actingAs(User::factory()->create())
+        return $this->actingAs(User::factory()->staff()->create())
             ->postJson(route('work_orders.vendor.notify_assignment', [$workOrder, $vendor]));
     }
 

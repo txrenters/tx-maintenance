@@ -61,8 +61,8 @@ class VendorService
             $user->phone = $data['phone'] ?? $data['otherPhone'] ?? $user->phone;
             $user->company = $data['companyName'] ?? $user->company;
             $user->address = $address ?: $user->address;
-            // Keep the password in sync with the email (this app uses email-as-password).
-            $user->password = bcrypt($email);
+            // Only for a new login: a sync must never replace a password someone chose.
+            $user->password ??= User::unknownPassword();
             $user->save();
 
             if (! $user->hasRole('vendor')) {

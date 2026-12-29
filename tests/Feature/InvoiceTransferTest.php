@@ -263,7 +263,7 @@ class InvoiceTransferTest extends TestCase
 
         $this->actingAs($vendorUser)
             ->post(route('api.invoices.transfer', $invoice->id), ['work_order_id' => $to->id])
-            ->assertForbidden();
+            ->assertNotFound();
 
         $this->assertSame($from->id, $invoice->fresh()->work_order_id);
     }

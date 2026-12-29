@@ -2,6 +2,8 @@
 import { useForm } from "@inertiajs/vue3";
 import AuthLayout from "@/Layouts/AuthLayout.vue";
 import { Loader2 } from "lucide-vue-next";
+import { ref } from "vue";
+import BotCheck from "@/Components/Auth/BotCheck.vue";
 
 defineOptions({ layout: AuthLayout });
 
@@ -13,12 +15,17 @@ defineProps({
   },
 });
 
+const botCheckToken = ref("");
+const botCheckPending = ref(false);
+
 const form = useForm({
   email: "",
 });
 
 const submit = () => {
-  form.post(route("password.email"));
+  form
+    .transform((data) => ({ ...data, "cf-turnstile-response": botCheckToken.value }))
+    .post(route("password.email"));
 };
 </script>
 <template>
@@ -49,7 +56,13 @@ const submit = () => {
               />
               <Label class="text-xs text-destructive">{{ form.errors.email }}</Label>
             </div>
-            <Button type="submit" :disabled="form.processing" class="w-full">
+            <BotCheck
+              v-model:token="botCheckToken"
+              v-model:pending="botCheckPending"
+              :processing="form.processing"
+              :error="form.errors.bot_check"
+            />
+            <Button type="submit" :disabled="form.processing || botCheckPending" class="w-full">
               <Loader2 v-if="form.processing" class="w-4 h-4 animate-spin" /> Email
               Password Reset Link
             </Button>

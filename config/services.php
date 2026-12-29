@@ -550,6 +550,13 @@ return [
         'vendor_photo_request_delay_hours' => (int) env('VENDOR_PHOTO_REQUEST_DELAY_HOURS', 24),
     ],
 
+    // Cloudflare Turnstile, the bot check on the sign-in and forgot-password
+    // forms. Off until both keys are set.
+    'turnstile' => [
+        'site_key' => env('TURNSTILE_SITE_KEY'),
+        'secret_key' => env('TURNSTILE_SECRET_KEY'),
+    ],
+
     // The THMP estimate calculator on the Vendor Edit tab: labor hours at
     // this hourly rate plus materials with sales tax, so the crew never does
     // the arithmetic by hand. Figures from the maintenance team's proposal

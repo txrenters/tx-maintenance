@@ -30,7 +30,7 @@ class WorkOrderDocumentTest extends TestCase
 
     public function test_attachments_show_includes_work_order_documents(): void
     {
-        $user = User::factory()->create();
+        $user = User::factory()->staff()->create();
         $workOrder = WorkOrder::factory()->create();
         $document = $this->document($workOrder);
 
@@ -67,7 +67,7 @@ class WorkOrderDocumentTest extends TestCase
 
     public function test_document_download_streams_content_inline_for_safe_mime(): void
     {
-        $user = User::factory()->create();
+        $user = User::factory()->staff()->create();
         $document = $this->document(WorkOrder::factory()->create());
 
         $this->mock(PropertyWareService::class, function (Mockery\MockInterface $mock) {
@@ -90,7 +90,7 @@ class WorkOrderDocumentTest extends TestCase
     {
         // PropertyWare reports application/octet-stream for real PDFs; the stored
         // .pdf extension must win so the in-app preview works.
-        $user = User::factory()->create();
+        $user = User::factory()->staff()->create();
         $document = $this->document(WorkOrder::factory()->create());
 
         $this->mock(PropertyWareService::class, function (Mockery\MockInterface $mock) {
@@ -108,7 +108,7 @@ class WorkOrderDocumentTest extends TestCase
 
     public function test_pdf_mime_with_charset_parameter_renders_inline(): void
     {
-        $user = User::factory()->create();
+        $user = User::factory()->staff()->create();
         $document = $this->document(WorkOrder::factory()->create());
 
         $this->mock(PropertyWareService::class, function (Mockery\MockInterface $mock) {
@@ -126,7 +126,7 @@ class WorkOrderDocumentTest extends TestCase
 
     public function test_octet_stream_without_safe_extension_still_downloads(): void
     {
-        $user = User::factory()->create();
+        $user = User::factory()->staff()->create();
         $workOrder = WorkOrder::factory()->create();
         $document = WorkOrderDocuments::create([
             'work_order_id' => $workOrder->id,
@@ -150,7 +150,7 @@ class WorkOrderDocumentTest extends TestCase
 
     public function test_document_download_forces_unsafe_mime_to_download(): void
     {
-        $user = User::factory()->create();
+        $user = User::factory()->staff()->create();
         $document = $this->document(WorkOrder::factory()->create());
 
         $this->mock(PropertyWareService::class, function (Mockery\MockInterface $mock) {
@@ -170,7 +170,7 @@ class WorkOrderDocumentTest extends TestCase
 
     public function test_document_download_returns_404_when_unavailable(): void
     {
-        $user = User::factory()->create();
+        $user = User::factory()->staff()->create();
         $document = $this->document(WorkOrder::factory()->create());
 
         $this->mock(PropertyWareService::class, function (Mockery\MockInterface $mock) {

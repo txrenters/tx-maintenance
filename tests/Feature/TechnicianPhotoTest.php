@@ -187,7 +187,7 @@ class TechnicianPhotoTest extends TestCase
         $vendor = $this->makeVendor();
         $technician = Technician::factory()->create();
 
-        $this->post(route('work_order.service_schedule.create'), [
+        $this->actingAs($this->staff())->post(route('work_order.service_schedule.create'), [
             'title' => 'Water heater',
             'date' => now()->addDays(2)->toDateString(),
             'vendor_id' => $vendor->id,
@@ -212,7 +212,7 @@ class TechnicianPhotoTest extends TestCase
         $kevin = Technician::factory()->create(['name' => 'Kevin Cole']);
         $emanuel = Technician::factory()->create(['name' => 'Emanuel Hall']);
 
-        $this->post(route('work_order.service_schedule.create'), [
+        $this->actingAs($this->staff())->post(route('work_order.service_schedule.create'), [
             'title' => 'Water heater',
             'date' => now()->addDays(2)->toDateString(),
             'vendor_id' => $vendor->id,
@@ -241,7 +241,7 @@ class TechnicianPhotoTest extends TestCase
         $workOrder = WorkOrder::factory()->create(['status' => 'Open']);
         $vendor = $this->makeVendor();
 
-        $this->postJson(route('work_order.service_schedule.create'), [
+        $this->actingAs($this->staff())->postJson(route('work_order.service_schedule.create'), [
             'title' => 'Water heater',
             'date' => now()->addDays(2)->toDateString(),
             'vendor_id' => $vendor->id,
@@ -268,7 +268,7 @@ class TechnicianPhotoTest extends TestCase
         $schedule->setTechnicians([$kevin->id, $emanuel->id]);
 
         // A vendor-portal style edit carries no technician field at all.
-        $this->put(route('work_order.service_schedule.update', $schedule), [
+        $this->actingAs($this->staff())->put(route('work_order.service_schedule.update', $schedule), [
             'title' => 'Water heater - moved',
             'date' => now()->addDays(4)->toDateString(),
             'vendor_id' => $vendor->id,
@@ -278,7 +278,7 @@ class TechnicianPhotoTest extends TestCase
         $this->assertSame($kevin->id, $schedule->fresh()->technician_id);
 
         // The staff dialog unticking one keeps the other.
-        $this->put(route('work_order.service_schedule.update', $schedule), [
+        $this->actingAs($this->staff())->put(route('work_order.service_schedule.update', $schedule), [
             'title' => 'Water heater - moved',
             'date' => now()->addDays(4)->toDateString(),
             'vendor_id' => $vendor->id,
@@ -289,7 +289,7 @@ class TechnicianPhotoTest extends TestCase
         $this->assertSame($emanuel->id, $schedule->fresh()->technician_id);
 
         // The staff dialog sending an empty list clears them all.
-        $this->put(route('work_order.service_schedule.update', $schedule), [
+        $this->actingAs($this->staff())->put(route('work_order.service_schedule.update', $schedule), [
             'title' => 'Water heater - moved',
             'date' => now()->addDays(4)->toDateString(),
             'vendor_id' => $vendor->id,
@@ -313,7 +313,7 @@ class TechnicianPhotoTest extends TestCase
         ]);
         $schedule->setTechnicians([$technician->id]);
 
-        $this->post(route('service_schedule.status.completed', $schedule), ['status' => 'delete'])
+        $this->actingAs($this->staff())->post(route('service_schedule.status.completed', $schedule), ['status' => 'delete'])
             ->assertRedirect();
 
         $this->assertDatabaseCount('service_schedules', 0);

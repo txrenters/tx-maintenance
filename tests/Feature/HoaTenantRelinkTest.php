@@ -102,7 +102,7 @@ class HoaTenantRelinkTest extends TestCase
 
         $building = $this->building();
 
-        $this->actingAs(User::factory()->create())
+        $this->actingAs(User::factory()->staff()->create())
             ->post(route('work_orders.hoa.store'), [
                 'file' => UploadedFile::fake()->create('notice.pdf', 200, 'application/pdf'),
                 'notices' => [$this->notice($building->propertyware_id)],
@@ -134,7 +134,7 @@ class HoaTenantRelinkTest extends TestCase
 
         $building = $this->building();
 
-        $this->actingAs(User::factory()->create())
+        $this->actingAs(User::factory()->staff()->create())
             ->post(route('work_orders.hoa.store'), [
                 'file' => UploadedFile::fake()->create('notice.pdf', 200, 'application/pdf'),
                 'notices' => [$this->notice($building->propertyware_id)],

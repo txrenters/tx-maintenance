@@ -801,7 +801,7 @@ class HvacBoardSeenTest extends TestCase
 
         $this->actingAs($other)
             ->postJson(route('work_orders.hvac.dismiss', $workOrder))
-            ->assertForbidden();
+            ->assertNotFound();
 
         $this->assertDatabaseCount('hvac_board_reads', 0);
     }

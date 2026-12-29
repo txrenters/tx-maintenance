@@ -26,7 +26,7 @@ class DesktopNotificationSettingsTest extends TestCase
 
         $this->withoutVite();
 
-        $this->user = User::factory()->create();
+        $this->user = User::factory()->staff()->create();
         $this->tokens = app(DesktopTokenService::class);
     }
 
@@ -158,7 +158,7 @@ class DesktopNotificationSettingsTest extends TestCase
 
     public function test_revoking_does_not_touch_another_users_desktop_tokens(): void
     {
-        $other = User::factory()->create();
+        $other = User::factory()->staff()->create();
         $this->tokens->issueDeviceToken($other, 'THEIR-LAPTOP');
         $this->tokens->issueDeviceToken($this->user, 'JANES-LAPTOP');
 

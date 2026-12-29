@@ -3,7 +3,6 @@
 namespace App\Actions\Fortify;
 
 use App\Models\User;
-use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Validator;
 use Laravel\Fortify\Contracts\CreatesNewUsers;
 use Laravel\Jetstream\Jetstream;
@@ -39,7 +38,7 @@ class CreateNewUser implements CreatesNewUsers
             'company' => $input['company'] ?? null,
             'address' => $input['address'] ?? null,
             'website' => $input['website'] ?? null,
-            'password' => Hash::make($input['email']),
+            'password' => User::unknownPassword(),
         ]);
     }
 }

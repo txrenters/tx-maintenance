@@ -39,7 +39,7 @@ class RepeatIssueDetectionTest extends TestCase
 
     private function generateFor(WorkOrder $workOrder)
     {
-        return $this->actingAs(User::factory()->create())
+        return $this->actingAs(User::factory()->staff()->create())
             ->post(route('work_orders.recommendation.generate', $workOrder));
     }
 

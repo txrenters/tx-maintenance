@@ -14,7 +14,7 @@ class WorkOrderTaskBulkCompleteTest extends TestCase
 
     public function test_bulk_complete_marks_selected_routine_tasks_completed(): void
     {
-        $user = User::factory()->create();
+        $user = User::factory()->staff()->create();
         $workOrder = WorkOrder::factory()->create(['status' => 'Open']);
 
         // Factory tasks have no template task, so they are routine (status flip only).
@@ -37,7 +37,7 @@ class WorkOrderTaskBulkCompleteTest extends TestCase
 
     public function test_bulk_complete_does_not_change_the_work_order_for_routine_tasks(): void
     {
-        $user = User::factory()->create();
+        $user = User::factory()->staff()->create();
         $workOrder = WorkOrder::factory()->create(['status' => 'Open']);
         $originalServiceStatusId = $workOrder->service_status_id;
 
@@ -55,7 +55,7 @@ class WorkOrderTaskBulkCompleteTest extends TestCase
 
     public function test_bulk_complete_is_scoped_to_the_work_order(): void
     {
-        $user = User::factory()->create();
+        $user = User::factory()->staff()->create();
         $workOrder = WorkOrder::factory()->create(['status' => 'Open']);
         $otherWorkOrder = WorkOrder::factory()->create(['status' => 'Open']);
 
@@ -77,7 +77,7 @@ class WorkOrderTaskBulkCompleteTest extends TestCase
 
     public function test_bulk_complete_skips_already_completed_tasks(): void
     {
-        $user = User::factory()->create();
+        $user = User::factory()->staff()->create();
         $workOrder = WorkOrder::factory()->create(['status' => 'Open']);
 
         $pending = WorkOrderTask::factory()->create(['work_order_id' => $workOrder->id]);
@@ -94,7 +94,7 @@ class WorkOrderTaskBulkCompleteTest extends TestCase
 
     public function test_bulk_complete_requires_at_least_one_task(): void
     {
-        $user = User::factory()->create();
+        $user = User::factory()->staff()->create();
         $workOrder = WorkOrder::factory()->create(['status' => 'Open']);
 
         $this->actingAs($user)->postJson(

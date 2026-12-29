@@ -27,6 +27,9 @@ class ConversationScope implements Scope
             return;
         }
 
+        // Never more than the work orders they can see, whatever their role.
+        $builder->whereHas('work_order', fn (Builder $query) => $query->scoped());
+
         if ($user->hasRole('vendor') && $user->vendor) {
             // Limit to work orders this vendor is assigned to, then to this
             // vendor's own thread so they never see another vendor's messages.

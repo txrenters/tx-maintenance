@@ -157,7 +157,7 @@ class OwnerEmailControllerTest extends TestCase
                 'subject' => 'No',
                 'body' => '<p>No</p>',
             ])
-            ->assertForbidden();
+            ->assertNotFound();
         $this->actingAs($ownerUser)
             ->get(route('owner.email.attachment', $attachment))
             ->assertForbidden();

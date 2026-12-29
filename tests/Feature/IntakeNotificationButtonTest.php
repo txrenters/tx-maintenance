@@ -60,7 +60,7 @@ class IntakeNotificationButtonTest extends TestCase
 
         $workOrder = $this->mutedByMissingLease();
 
-        $this->actingAs(User::factory()->create())
+        $this->actingAs(User::factory()->staff()->create())
             ->post(route('work_orders.notify_intake', [$workOrder, 'tenant']))
             ->assertOk()
             ->assertJson([
@@ -82,7 +82,7 @@ class IntakeNotificationButtonTest extends TestCase
 
         $workOrder = $this->mutedByMissingLease();
 
-        $this->actingAs(User::factory()->create())
+        $this->actingAs(User::factory()->staff()->create())
             ->post(route('work_orders.notify_intake', [$workOrder, 'tenant']), ['confirm' => true])
             ->assertOk()
             ->assertJson(['queued' => true, 'forced' => true]);
@@ -105,7 +105,7 @@ class IntakeNotificationButtonTest extends TestCase
         $workOrder = $this->mutedByMissingLease();
         $workOrder->forceFill(['tenant_service_request_notified_at' => now()])->save();
 
-        $this->actingAs(User::factory()->create())
+        $this->actingAs(User::factory()->staff()->create())
             ->post(route('work_orders.notify_intake', [$workOrder, 'tenant']), ['confirm' => true])
             ->assertOk();
 
@@ -124,7 +124,7 @@ class IntakeNotificationButtonTest extends TestCase
             'tenant_id' => $this->tenant()->id,
         ]);
 
-        $this->actingAs(User::factory()->create())
+        $this->actingAs(User::factory()->staff()->create())
             ->post(route('work_orders.notify_intake', [$workOrder, 'tenant']))
             ->assertOk()
             ->assertJson(['queued' => true, 'forced' => false]);
@@ -154,7 +154,7 @@ class IntakeNotificationButtonTest extends TestCase
             'tenant_id' => $this->tenant()->id,
         ]);
 
-        $this->actingAs(User::factory()->create())
+        $this->actingAs(User::factory()->staff()->create())
             ->post(route('work_orders.notify_intake', [$workOrder, 'tenant']))
             ->assertOk()
             ->assertJson(['queued' => true, 'forced' => false]);
@@ -178,7 +178,7 @@ class IntakeNotificationButtonTest extends TestCase
             'tenant_id' => $this->tenant()->id,
         ]);
 
-        $this->actingAs(User::factory()->create())
+        $this->actingAs(User::factory()->staff()->create())
             ->post(route('work_orders.notify_intake', [$workOrder, 'tenant']))
             ->assertOk()
             ->assertJson(['needs_confirmation' => true, 'reason' => 'no_lease_on_file']);
@@ -192,7 +192,7 @@ class IntakeNotificationButtonTest extends TestCase
 
         $workOrder = $this->mutedByMissingLease();
 
-        $this->actingAs(User::factory()->create())
+        $this->actingAs(User::factory()->staff()->create())
             ->post(route('work_orders.notify_intake', [$workOrder, 'owner']), ['confirm' => true])
             ->assertOk()
             ->assertJson(['queued' => true, 'audience' => 'owner']);
@@ -209,7 +209,7 @@ class IntakeNotificationButtonTest extends TestCase
         $workOrder->setAutomationPaused('tenant', true);
         $workOrder->save();
 
-        $this->actingAs(User::factory()->create())
+        $this->actingAs(User::factory()->staff()->create())
             ->post(route('work_orders.notify_intake', [$workOrder, 'tenant']), ['confirm' => true])
             ->assertStatus(422);
 
@@ -222,7 +222,7 @@ class IntakeNotificationButtonTest extends TestCase
 
         $workOrder = $this->mutedByMissingLease();
 
-        $this->actingAs(User::factory()->create())
+        $this->actingAs(User::factory()->staff()->create())
             ->post(route('work_orders.notify_intake', [$workOrder, 'vendor']), ['confirm' => true])
             ->assertStatus(422);
 
@@ -257,7 +257,7 @@ class IntakeNotificationButtonTest extends TestCase
 
         $workOrder = $this->unblocked(['owner_service_request_notified_at' => '2026-12-18 14:09:39']);
 
-        $this->actingAs(User::factory()->create())
+        $this->actingAs(User::factory()->staff()->create())
             ->post(route('work_orders.notify_intake', [$workOrder, 'owner']))
             ->assertOk()
             ->assertJson([
@@ -276,7 +276,7 @@ class IntakeNotificationButtonTest extends TestCase
 
         $workOrder = $this->unblocked(['owner_service_request_notified_at' => now()->subMinutes(2)]);
 
-        $this->actingAs(User::factory()->create())
+        $this->actingAs(User::factory()->staff()->create())
             ->post(route('work_orders.notify_intake', [$workOrder, 'owner']), ['confirm' => true])
             ->assertOk()
             ->assertJson(['queued' => true, 'forced' => false]);
@@ -293,7 +293,7 @@ class IntakeNotificationButtonTest extends TestCase
 
         $workOrder = $this->unblocked(['tenant_service_request_notified_at' => '2026-12-17 20:40:42']);
 
-        $this->actingAs(User::factory()->create())
+        $this->actingAs(User::factory()->staff()->create())
             ->post(route('work_orders.notify_intake', [$workOrder, 'tenant']))
             ->assertOk()
             ->assertJson([
@@ -310,7 +310,7 @@ class IntakeNotificationButtonTest extends TestCase
 
         $workOrder = $this->unblocked(['owner_service_request_notified_at' => now()->subMinutes(2)]);
 
-        $this->actingAs(User::factory()->create())
+        $this->actingAs(User::factory()->staff()->create())
             ->post(route('work_orders.notify_intake', [$workOrder, 'tenant']))
             ->assertOk()
             ->assertJson(['queued' => true, 'audience' => 'tenant']);
@@ -329,14 +329,14 @@ class IntakeNotificationButtonTest extends TestCase
         $workOrder = $this->mutedByMissingLease();
         $workOrder->forceFill(['tenant_service_request_notified_at' => now()->subMinutes(2)])->save();
 
-        $this->actingAs(User::factory()->create())
+        $this->actingAs(User::factory()->staff()->create())
             ->post(route('work_orders.notify_intake', [$workOrder, 'tenant']))
             ->assertOk()
             ->assertJson(['needs_confirmation' => true, 'reason' => 'already_sent']);
 
         Queue::assertNothingPushed();
 
-        $this->actingAs(User::factory()->create())
+        $this->actingAs(User::factory()->staff()->create())
             ->post(route('work_orders.notify_intake', [$workOrder, 'tenant']), ['confirm' => true])
             ->assertOk()
             ->assertJson(['queued' => true, 'forced' => true]);

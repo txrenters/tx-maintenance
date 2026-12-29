@@ -142,7 +142,7 @@ class VendorController extends Controller
         ]);
 
         $data['email_verified_at'] = now();
-        $data['password'] = bcrypt($request->email);
+        $data['password'] = User::unknownPassword();
 
         DB::transaction(function () use ($data, $request) {
 
@@ -224,10 +224,6 @@ class VendorController extends Controller
             'company' => '',
             'address' => '',
         ]);
-
-        // This app uses email-as-password (as noted in the edit dialog), so keep
-        // the password in sync whenever the email changes.
-        $userData['password'] = bcrypt($userData['email']);
 
         User::find($vendor->user_id)->update($userData);
         $vendor->update($vendorData);

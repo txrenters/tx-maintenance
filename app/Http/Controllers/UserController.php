@@ -72,7 +72,7 @@ class UserController extends Controller
             'website' => $request->website,
             'address' => $request->address,
             'email_verified_at' => now(),
-            'password' => bcrypt($request->email),
+            'password' => User::unknownPassword(),
         ];
 
         DB::transaction(function () use ($data, $request) {

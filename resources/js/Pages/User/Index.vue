@@ -200,8 +200,8 @@ const handleAlertDialog = (open, user) => {
                         form.errors.name
                     }}</Label>
                     <p class="text-xs mt-1">
-                        Note: The password will be set to match the email
-                        address.
+                        Note: New accounts choose their password with
+                        "Forgot password" on the sign-in page.
                     </p>
                 </div>
                 <div class="flex gap-3">

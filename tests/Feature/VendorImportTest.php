@@ -66,6 +66,8 @@ class VendorImportTest extends TestCase
             'id' => 5555, 'name' => 'Acme', 'active' => true,
         ]);
         $userId = $vendor->user_id;
+        $this->assertFalse(Hash::check('acme-5555@no-email.texasrenters.com', $vendor->user->password));
+        $vendor->user->forceFill(['password' => Hash::make('their-own-password')])->save();
         $this->assertSame('acme-5555@no-email.texasrenters.com', $vendor->fresh()->email);
 
         // Re-sync: PropertyWare now has the real email.
@@ -79,8 +81,9 @@ class VendorImportTest extends TestCase
 
         $user = User::find($userId);
         $this->assertSame('real@acme.com', $user->email);
-        // Password tracks the email (email-as-password) so login keeps working.
-        $this->assertTrue(Hash::check('real@acme.com', $user->password));
+        // The email is never the password, and a password they chose stays.
+        $this->assertFalse(Hash::check('real@acme.com', $user->password));
+        $this->assertTrue(Hash::check('their-own-password', $user->password));
         $this->assertSame(1, Vendor::where('propertyware_id', 5555)->count());
     }
 

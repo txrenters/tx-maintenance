@@ -16,7 +16,7 @@ class ClosedWorkOrderBulkCompleteTest extends TestCase
 
     private function actingUser(): User
     {
-        return User::factory()->create();
+        return User::factory()->staff()->create();
     }
 
     private function wocUser(): User
@@ -215,7 +215,7 @@ class ClosedWorkOrderBulkCompleteTest extends TestCase
 
     public function test_bulk_complete_all_closed_is_forbidden_for_non_privileged_users(): void
     {
-        $user = $this->actingUser();
+        $user = User::factory()->create()->assignRole(Role::findOrCreate('vendor', 'web'));
         $closed = WorkOrder::factory()->create(['status' => 'Closed', 'completed_date' => now()]);
         $task = WorkOrderTask::factory()->create(['work_order_id' => $closed->id]);
 

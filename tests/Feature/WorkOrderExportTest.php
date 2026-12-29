@@ -15,7 +15,7 @@ class WorkOrderExportTest extends TestCase
 
     public function test_authenticated_users_can_download_work_orders_as_an_excel_file(): void
     {
-        $user = User::factory()->create();
+        $user = User::factory()->staff()->create();
         $serviceStatus = ServiceStatus::query()->create([
             'name' => 'In Progress',
             'description' => 'In progress',

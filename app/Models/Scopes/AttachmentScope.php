@@ -22,6 +22,12 @@ class AttachmentScope implements Scope
             return;
         }
 
+        if (! $user->hasRecordsToSee()) {
+            $builder->whereRaw('1 = 0');
+
+            return;
+        }
+
         if ($user->hasRole('vendor')) {
             $builder->where('user_id', $user->id);
         }

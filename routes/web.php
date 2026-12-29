@@ -88,6 +88,7 @@ Route::middleware([
     'auth:sanctum',
     config('jetstream.auth_session'),
     'verified',
+    'access',
 ])->group(function () {
     Route::get('/dashboard', DashboardController::class)->name('dashboard');
     Route::get('/user/settings', ProfileController::class)->name('profile.settings');
@@ -164,7 +165,7 @@ Route::middleware([
     Route::get('/work_orders/hoa/contacts', [HoaViolationController::class, 'contacts'])->name('work_orders.hoa.contacts');
     Route::post('/work_orders/hoa/store', [HoaViolationController::class, 'store'])->name('work_orders.hoa.store');
     Route::post('/work_orders/import', [WorkOrderController::class, 'import'])->name('work_orders.import');
-    Route::get('/work_orders/export/all', [WorkOrderController::class, 'export'])->name('work_orders.export');
+    Route::get('/work_orders/export/all', [WorkOrderController::class, 'export'])->middleware('access:staff')->name('work_orders.export');
 
     Route::get('/work_orders/coordinators/all', [CoordinatorController::class, 'index'])->name('work_orders.coordinators');
     Route::patch('/work_orders/coordinators/{workOrder}/change', [CoordinatorController::class, 'update'])->name('work_orders.coordinators.change');
@@ -267,7 +268,7 @@ Route::middleware([
     Route::get('/inbox/thread', [InboxController::class, 'thread'])->name('inbox.thread');
     Route::get('/inbox/summary', InboxSummaryController::class)->name('inbox.summary');
     Route::get('/message-alerts', MessageAlertController::class)->name('message_alerts');
-    Route::get('/conversation-logs', [ConversationLogsController::class, 'index'])->name('conversation_logs.index');
+    Route::get('/conversation-logs', [ConversationLogsController::class, 'index'])->middleware('access:staff')->name('conversation_logs.index');
     Route::post('/work_orders/conversation/send', [ConversationController::class, 'SendMessage'])->name('work_order.conversation.send');
     Route::get('/work_orders/{workOrder}/emails', [WorkOrderEmailController::class, 'index'])->name('work_order.email.index');
     Route::get('/work_orders/{workOrder}/email-notifications', [WorkOrderEmailController::class, 'notifications'])->name('work_order.email.notifications');
@@ -412,11 +413,11 @@ Route::middleware([
 });
 
 // Public, no-login vendor dashboard listing all of one vendor's active work orders.
-Route::middleware('vendor.account')->get('/vendor/{vendorToken}', [VendorPortalController::class, 'dashboard'])
+Route::middleware(['vendor.account', 'throttle:60,1'])->get('/vendor/{vendorToken}', [VendorPortalController::class, 'dashboard'])
     ->name('vendor.portal.dashboard');
 
 // Public, no-login vendor portal. Access is gated entirely by the magic-link token.
-Route::middleware('vendor.portal')->prefix('vendor-portal/{token}')->group(function () {
+Route::middleware(['vendor.portal', 'throttle:60,1'])->prefix('vendor-portal/{token}')->group(function () {
     Route::get('/', [VendorPortalController::class, 'show'])->name('vendor.portal.show');
     Route::post('/estimate', [VendorPortalController::class, 'updateEstimate'])->name('vendor.portal.estimate');
     Route::post('/attachments', [VendorPortalController::class, 'uploadAttachments'])->name('vendor.portal.attachments');
@@ -465,7 +466,9 @@ Route::middleware(['owner.portal', 'throttle:60,1'])->prefix('owner-portal/{toke
 
 Route::get('/onboarding/building', [BuildingController::class, 'create'])->name('building.create');
 
-Route::get('/conversations/{workOrder}', [ConversationController::class, 'show'])->name('conversation.show');
+Route::get('/conversations/{workOrder}', [ConversationController::class, 'show'])
+    ->middleware(['auth:sanctum', config('jetstream.auth_session'), 'access'])
+    ->name('conversation.show');
 Route::get('/conversation-media/{media}', [ConversationMediaController::class, 'show'])
     ->name('conversation.media.show')
     ->middleware('signed');

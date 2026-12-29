@@ -24,7 +24,7 @@ class ConversationAttachmentTest extends TestCase
 
         // A coordinator (no owner/tenant role) so the message takes the outbound
         // texting path rather than the in-app notification path.
-        $woc = User::factory()->create();
+        $woc = User::factory()->staff()->create();
         $workOrder = WorkOrder::factory()->create();
 
         return $this->actingAs($woc)->post(route('work_order.conversation.send'), [
@@ -107,7 +107,7 @@ class ConversationAttachmentTest extends TestCase
         Bus::fake();
         Storage::fake('public');
 
-        $woc = User::factory()->create();
+        $woc = User::factory()->staff()->create();
         $workOrder = WorkOrder::factory()->create();
 
         $response = $this->actingAs($woc)->post(route('api.attachments.store'), [

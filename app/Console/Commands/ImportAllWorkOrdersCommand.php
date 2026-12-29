@@ -360,7 +360,7 @@ class ImportAllWorkOrdersCommand extends Command
             'name' => $vendorData['name'],
             'phone' => $vendorData['phone'] ?? null,
             'address' => $vendorData['address'] ?? null,
-            'password' => bcrypt($vendorEmail),
+            'password' => User::unknownPassword(),
         ], 'vendor');
 
         $vendor = Vendor::create([

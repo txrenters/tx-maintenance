@@ -83,7 +83,7 @@ class ImportWorkOrderJob implements ShouldQueue
             'phone' => $data['requestedByContact']['homePhone'] ?? null,
             'company' => $data['requestedByContact']['company'] ?? null,
             'address' => $address,
-            'password' => bcrypt($tenantEmail),
+            'password' => User::unknownPassword(),
         ];
 
         $user = $this->createOrUpdateUser($usersData, 'tenant');
@@ -153,7 +153,7 @@ class ImportWorkOrderJob implements ShouldQueue
             'phone' => $data['owner']['homePhone'] ?? null,
             'company' => $data['owner']['company'] ?? null,
             'address' => $address,
-            'password' => bcrypt($ownerEmail),
+            'password' => User::unknownPassword(),
         ];
 
         $user = $this->createOrUpdateUser($usersData, 'owner');
@@ -547,7 +547,7 @@ class ImportWorkOrderJob implements ShouldQueue
                     'phone' => $tenant['homePhone'] ?? null,
                     'company' => $tenant['company'] ?? null,
                     'address' => $address,
-                    'password' => bcrypt($tenantEmail),
+                    'password' => User::unknownPassword(),
                 ];
 
                 $user = $this->createOrUpdateUser($usersData, 'tenant');
@@ -636,7 +636,7 @@ class ImportWorkOrderJob implements ShouldQueue
                     'phone' => $owner['homePhone'] ?? null,
                     'company' => $owner['company'] ?? null,
                     'address' => $address,
-                    'password' => bcrypt($ownerEmail),
+                    'password' => User::unknownPassword(),
                 ];
 
                 $user = $this->createOrUpdateUser($usersData, 'owner');

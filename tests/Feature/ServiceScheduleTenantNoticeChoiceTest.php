@@ -381,7 +381,7 @@ class ServiceScheduleTenantNoticeChoiceTest extends TestCase
         Queue::fake([SendConversationMessageJob::class]);
         $workOrder = $this->pausedWorkOrder();
 
-        $this->postJson(route('work_order.service_schedule.create'), $this->createPayload($workOrder))
+        $this->actingAs($this->makeStaff())->postJson(route('work_order.service_schedule.create'), $this->createPayload($workOrder))
             ->assertRedirect();
 
         $schedule = ServiceSchedule::query()->where('work_order_id', $workOrder->id)->firstOrFail();
@@ -507,11 +507,10 @@ class ServiceScheduleTenantNoticeChoiceTest extends TestCase
         Queue::fake();
         $schedule = $this->makeSchedule($this->makeWorkOrder());
 
-        // A vendor-role user with no vendor record: the calendar scope lets
-        // the schedule bind, and the role check is what refuses.
+        // A vendor login with no vendor record sees no work order at all.
         $this->actingAs($this->makeStaff('vendor'))
             ->postJson(route('service_schedule.tenant_notice.send', $schedule))
-            ->assertForbidden();
+            ->assertNotFound();
 
         $this->assertNull($schedule->fresh()->tenant_notified_at);
         Queue::assertNotPushed(SendConversationMessageJob::class);

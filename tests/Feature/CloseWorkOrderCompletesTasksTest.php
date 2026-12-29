@@ -32,7 +32,7 @@ class CloseWorkOrderCompletesTasksTest extends TestCase
 
     public function test_the_close_button_completes_remaining_tasks(): void
     {
-        $user = User::factory()->create();
+        $user = User::factory()->staff()->create();
         $workOrder = WorkOrder::factory()->create(['status' => 'Open']);
 
         $pending = WorkOrderTask::factory()->create(['work_order_id' => $workOrder->id]);
@@ -56,7 +56,7 @@ class CloseWorkOrderCompletesTasksTest extends TestCase
 
     public function test_completing_the_close_work_order_task_completes_remaining_tasks(): void
     {
-        $user = User::factory()->create();
+        $user = User::factory()->staff()->create();
         $workOrder = WorkOrder::factory()->create(['status' => 'Open']);
 
         $closedStatus = ServiceStatus::where('name', 'Closed')->first();

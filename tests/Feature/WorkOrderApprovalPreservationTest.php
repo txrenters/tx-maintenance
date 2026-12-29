@@ -374,7 +374,7 @@ class WorkOrderApprovalPreservationTest extends TestCase
             'approved_date' => '2026-08-17',
         ]);
 
-        $this->actingAs(User::factory()->create())
+        $this->actingAs(User::factory()->staff()->create())
             ->put(route('work_orders.update', $workOrder), [
                 'work_order_no' => $workOrder->work_order_no,
                 'category' => 'Electrical',

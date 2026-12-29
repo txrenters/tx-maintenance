@@ -40,7 +40,7 @@ class JobberTextMessageSendTest extends TestCase
     {
         Queue::fake();
 
-        $user = User::factory()->create();
+        $user = User::factory()->staff()->create();
         $job = $this->makeJob();
 
         $response = $this->actingAs($user)->post(route('jobber-text-messages.store'), [
@@ -62,7 +62,7 @@ class JobberTextMessageSendTest extends TestCase
     {
         Queue::fake();
 
-        $user = User::factory()->create();
+        $user = User::factory()->staff()->create();
         $job = $this->makeJob();
 
         $this->actingAs($user)->post(route('jobber-text-messages.store'), [
@@ -80,7 +80,7 @@ class JobberTextMessageSendTest extends TestCase
     {
         Queue::fake();
 
-        $user = User::factory()->create();
+        $user = User::factory()->staff()->create();
         $job = $this->makeJob();
 
         $response = $this->actingAs($user)->post(route('jobber-text-messages.store'), [
@@ -104,7 +104,7 @@ class JobberTextMessageSendTest extends TestCase
     {
         Queue::fake();
 
-        $user = User::factory()->create();
+        $user = User::factory()->staff()->create();
         $job = $this->makeJob();
 
         $response = $this->actingAs($user)->post(route('jobber-text-messages.store'), [
@@ -128,7 +128,7 @@ class JobberTextMessageSendTest extends TestCase
     {
         Queue::fake();
 
-        $user = User::factory()->create();
+        $user = User::factory()->staff()->create();
         $job = $this->makeJob();
 
         $this->actingAs($user)->post(route('jobber-text-messages.store'), [
@@ -148,7 +148,7 @@ class JobberTextMessageSendTest extends TestCase
     {
         Queue::fake();
 
-        $user = User::factory()->create();
+        $user = User::factory()->staff()->create();
         $job = $this->makeJob();
 
         $this->actingAs($user)->post(route('jobber-text-messages.store'), [

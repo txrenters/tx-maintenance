@@ -17,13 +17,13 @@ class WorkOrderRecommendationTest extends TestCase
 
     public function test_authenticated_users_can_generate_a_work_order_recommendation_using_prior_vendor_history(): void
     {
-        $user = User::factory()->create();
+        $user = User::factory()->staff()->create();
         $serviceStatus = ServiceStatus::query()->create([
             'name' => 'Completed',
             'description' => 'Completed',
         ]);
 
-        $vendorUser = User::factory()->create();
+        $vendorUser = User::factory()->staff()->create();
         $vendor = Vendor::query()->create([
             'propertyware_id' => 'V-100',
             'name' => 'Austin Plumbing Pros',
@@ -70,13 +70,13 @@ class WorkOrderRecommendationTest extends TestCase
 
     public function test_recommendation_falls_back_to_vendor_type_when_no_history_exists(): void
     {
-        $user = User::factory()->create();
+        $user = User::factory()->staff()->create();
         $serviceStatus = ServiceStatus::query()->create([
             'name' => 'New',
             'description' => 'New',
         ]);
 
-        $electricalVendorUser = User::factory()->create();
+        $electricalVendorUser = User::factory()->staff()->create();
         $electricalVendor = Vendor::query()->create([
             'propertyware_id' => 'V-200',
             'name' => 'Capital Electric',
@@ -107,7 +107,7 @@ class WorkOrderRecommendationTest extends TestCase
         // maintenance notice names an A/C vendor was being classified as HVAC and
         // recommended the owner's A/C vendor. The notice should only apply when the
         // issue type matches what the notice is about.
-        $user = User::factory()->create();
+        $user = User::factory()->staff()->create();
         $serviceStatus = ServiceStatus::query()->create([
             'name' => 'New',
             'description' => 'New',
@@ -170,7 +170,7 @@ class WorkOrderRecommendationTest extends TestCase
         // The property's own track record beats the maintenance notice — if a
         // vendor previously fixed the same issue cleanly at this building, recommend
         // them even if the notice names a different preferred vendor.
-        $user = User::factory()->create();
+        $user = User::factory()->staff()->create();
         $serviceStatus = ServiceStatus::query()->create([
             'name' => 'Completed',
             'description' => 'Completed',
@@ -234,7 +234,7 @@ class WorkOrderRecommendationTest extends TestCase
         // A vendor whose past job at this building closed with rework signals
         // (recall, callback, "still leaking") should lose to a vendor whose
         // past job closed cleanly.
-        $user = User::factory()->create();
+        $user = User::factory()->staff()->create();
         $serviceStatus = ServiceStatus::query()->create([
             'name' => 'Completed',
             'description' => 'Completed',
@@ -300,7 +300,7 @@ class WorkOrderRecommendationTest extends TestCase
 
     public function test_recommendation_includes_curated_fallback_vendors_when_database_vendor_is_missing(): void
     {
-        $user = User::factory()->create();
+        $user = User::factory()->staff()->create();
         $serviceStatus = ServiceStatus::query()->create([
             'name' => 'New',
             'description' => 'New',
@@ -312,7 +312,7 @@ class WorkOrderRecommendationTest extends TestCase
         // Inactive on purpose: a curated fallback is what staff fall back to
         // precisely when no assignable database vendor matches, and an active
         // one would be recommended outright and filtered back out of this list.
-        $expressKeyUser = User::factory()->create();
+        $expressKeyUser = User::factory()->staff()->create();
         $expressKey = Vendor::query()->create([
             'propertyware_id' => 'V-900',
             'name' => 'Express Key',
@@ -349,7 +349,7 @@ class WorkOrderRecommendationTest extends TestCase
 
     public function test_the_heuristic_classification_carries_the_tenant_easy_fix_verdict(): void
     {
-        $user = User::factory()->create();
+        $user = User::factory()->staff()->create();
         $serviceStatus = ServiceStatus::query()->create([
             'name' => 'New',
             'description' => 'New',
@@ -375,7 +375,7 @@ class WorkOrderRecommendationTest extends TestCase
 
     public function test_the_heuristic_classification_treats_a_refrigerator_as_an_easy_fix_like_any_other_row(): void
     {
-        $user = User::factory()->create();
+        $user = User::factory()->staff()->create();
         $serviceStatus = ServiceStatus::query()->create([
             'name' => 'New',
             'description' => 'New',

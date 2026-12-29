@@ -17,8 +17,8 @@ class VendorShowEmailHistoryTest extends TestCase
 
     public function test_vendor_show_includes_persisted_email_notification_history(): void
     {
-        $user = User::factory()->create();
-        $vendorUser = User::factory()->create();
+        $user = User::factory()->staff()->create();
+        $vendorUser = User::factory()->staff()->create();
         $vendor = Vendor::query()->create([
             'propertyware_id' => 'vendor-100',
             'name' => 'Acme Plumbing',

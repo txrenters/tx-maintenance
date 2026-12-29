@@ -22,6 +22,12 @@ class CalendarScope implements Scope
             return;
         }
 
+        if (! $user->hasRecordsToSee()) {
+            $builder->whereRaw('1 = 0');
+
+            return;
+        }
+
         if ($user->hasRole('owner') && $user->owner) {
             $email = strtolower($user->owner->email);
 

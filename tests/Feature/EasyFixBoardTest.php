@@ -46,7 +46,7 @@ class EasyFixBoardTest extends TestCase
      */
     private function boardCards(string $routeName = 'work_orders.easy_fix', string $component = 'WorkOrder/EasyFix'): array
     {
-        $response = $this->actingAs(User::factory()->create())->get(route($routeName), [
+        $response = $this->actingAs(User::factory()->staff()->create())->get(route($routeName), [
             'X-Inertia' => 'true',
             'X-Inertia-Version' => hash_file('xxh128', public_path('build/manifest.json')),
             'X-Inertia-Partial-Component' => $component,
@@ -258,6 +258,8 @@ class EasyFixBoardTest extends TestCase
     public function test_the_card_details_cost_the_same_queries_however_many_cards(): void
     {
         $this->makeWorkOrder(5020, ['easy_fix_key' => 'gfci_outlet']);
+        // The first visit also fills the caches the pages share.
+        $this->countBoardQueries();
         $few = $this->countBoardQueries();
 
         foreach (range(5021, 5035) as $number) {
@@ -303,7 +305,7 @@ class EasyFixBoardTest extends TestCase
     {
         config(['services.twilio.tenant_easy_fix_sms' => false]);
 
-        $response = $this->actingAs(User::factory()->create())->get(route('work_orders.easy_fix'), [
+        $response = $this->actingAs(User::factory()->staff()->create())->get(route('work_orders.easy_fix'), [
             'X-Inertia' => 'true',
             'X-Inertia-Version' => hash_file('xxh128', public_path('build/manifest.json')),
         ]);

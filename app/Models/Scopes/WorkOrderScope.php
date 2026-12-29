@@ -29,6 +29,12 @@ class WorkOrderScope implements Scope
             return;
         }
 
+        if (! $user->hasRecordsToSee()) {
+            $builder->whereRaw('1 = 0');
+
+            return;
+        }
+
         if ($user->hasRole('vendor') && $user->vendor) {
             $vendorId = $user->vendor->id;
 

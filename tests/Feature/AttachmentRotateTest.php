@@ -66,7 +66,7 @@ class AttachmentRotateTest extends TestCase
 
     private function rotate(Attachments $attachment, string $direction, ?User $as = null)
     {
-        return $this->actingAs($as ?? User::factory()->create())
+        return $this->actingAs($as ?? User::factory()->staff()->create())
             ->from('/work-order')
             ->post(route('api.attachments.rotate', $attachment), ['direction' => $direction]);
     }

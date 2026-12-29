@@ -16,6 +16,7 @@ class WorkOrdersExport
         return WorkOrder::with([
             'service_status', 'requested_by', 'vendors', 'managed_by', 'owners',
         ])
+            ->scoped()
             ->whereHas('service_status', function ($q) {
                 $q->whereNot('name', 'Closed')
                     ->whereNot('name', 'Not Changed');

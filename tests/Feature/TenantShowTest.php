@@ -18,7 +18,7 @@ class TenantShowTest extends TestCase
 
     public function test_tenant_show_includes_details_email_history_and_work_orders(): void
     {
-        $user = User::factory()->create();
+        $user = User::factory()->staff()->create();
         $tenant = Tenants::factory()->create(['email' => 'tenant@example.com']);
         $workOrder = WorkOrder::factory()->create(['tenant_id' => $tenant->id]);
         TenantEmailNotification::factory()->create([

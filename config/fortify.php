@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Middleware\ProtectSignInForms;
 use Laravel\Fortify\Features;
 
 return [
@@ -101,7 +102,7 @@ return [
     |
     */
 
-    'middleware' => ['web'],
+    'middleware' => ['web', ProtectSignInForms::class],
 
     /*
     |--------------------------------------------------------------------------
@@ -144,7 +145,7 @@ return [
     */
 
     'features' => [
-        Features::registration(),
+        // No public sign-up: staff and the PropertyWare imports create every account.
         Features::resetPasswords(),
         // Features::emailVerification(),
         Features::updateProfileInformation(),

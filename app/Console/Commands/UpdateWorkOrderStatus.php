@@ -242,7 +242,7 @@ class UpdateWorkOrderStatus extends Command
             'phone' => $vendorData['phone'] ?? null,
             'company' => $vendorData['companyName'] ?? null,
             'address' => $address,
-            'password' => bcrypt($vendorEmail),
+            'password' => User::unknownPassword(),
         ];
 
         $user = $this->createOrUpdateUser($usersData, 'vendor');

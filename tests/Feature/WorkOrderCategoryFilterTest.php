@@ -20,7 +20,7 @@ class WorkOrderCategoryFilterTest extends TestCase
      */
     private function returnedWorkOrderNumbers(string $routeName, string $component, array $query): array
     {
-        $user = User::factory()->create();
+        $user = User::factory()->staff()->create();
 
         $response = $this->actingAs($user)->get(route($routeName, $query), [
             'X-Inertia' => 'true',

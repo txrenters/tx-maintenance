@@ -124,7 +124,7 @@ class ResendFromMaintenanceNumberTest extends TestCase
         $original = $this->failedMessage(['twilio_error_message' => 'Recipient unsubscribed. Text START to resubscribe.']);
 
         $this->postJson("/api/conversations/{$original->id}/resend-from-maintenance")
-            ->assertForbidden();
+            ->assertNotFound();
 
         Queue::assertNothingPushed();
     }

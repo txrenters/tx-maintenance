@@ -30,7 +30,7 @@ class AttachmentThumbnailTest extends TestCase
 
     private function upload(UploadedFile $file, string $title = 'Kitchen leak'): TestResponse
     {
-        return $this->actingAs(User::factory()->create())->post(route('api.attachments.store'), [
+        return $this->actingAs(User::factory()->staff()->create())->post(route('api.attachments.store'), [
             'title' => $title,
             'type' => 'attachment',
             'work_order_id' => WorkOrder::factory()->create()->id,
@@ -122,7 +122,7 @@ class AttachmentThumbnailTest extends TestCase
     {
         $workOrder = WorkOrder::factory()->create();
 
-        $response = $this->actingAs(User::factory()->create())->post(route('api.attachments.multiple_store'), [
+        $response = $this->actingAs(User::factory()->staff()->create())->post(route('api.attachments.multiple_store'), [
             'title' => 'Before photos',
             'type' => 'before',
             'work_order_id' => $workOrder->id,
@@ -146,7 +146,7 @@ class AttachmentThumbnailTest extends TestCase
 
     public function test_deleting_an_attachment_removes_its_thumbnail(): void
     {
-        $user = User::factory()->create();
+        $user = User::factory()->staff()->create();
 
         $this->actingAs($user)->post(route('api.attachments.store'), [
             'title' => 'Kitchen leak',

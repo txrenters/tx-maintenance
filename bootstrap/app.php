@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Middleware\CompressResponse;
+use App\Http\Middleware\EnsureHasAccess;
 use App\Http\Middleware\EnsurePortalToken;
 use App\Http\Middleware\HandleInertiaRequests;
 use App\Http\Middleware\ResolveJobberPortalToken;
@@ -42,7 +43,9 @@ return Application::configure(basePath: dirname(__DIR__))
         // The portal posts signed logout tokens server-to-server; the signature replaces CSRF.
         $middleware->validateCsrfTokens(except: ['auth/portal/backchannel-logout']);
 
-        $middleware->trustProxies(at: '*');
+        // Our own proxies only: this machine and Docker's networks. Trusting every
+        // address would let a visitor choose the one that rate limits see.
+        $middleware->trustProxies(at: ['127.0.0.0/8', '172.16.0.0/12']);
 
         // Outermost so it compresses every text response (web + api) after the
         // rest of the stack has produced it.
@@ -55,6 +58,7 @@ return Application::configure(basePath: dirname(__DIR__))
         ]);
 
         $middleware->alias([
+            'access' => EnsureHasAccess::class,
             'api.key' => ValidateApiKey::class,
             'vendor.portal' => ResolveVendorPortalToken::class,
             'jobber.portal' => ResolveJobberPortalToken::class,

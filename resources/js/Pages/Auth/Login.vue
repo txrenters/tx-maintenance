@@ -2,6 +2,8 @@
 import { useForm } from "@inertiajs/vue3";
 import AuthLayout from "@/Layouts/AuthLayout.vue";
 import { Loader2 } from "lucide-vue-next";
+import { ref } from "vue";
+import BotCheck from "@/Components/Auth/BotCheck.vue";
 
 defineOptions({ layout: AuthLayout });
 
@@ -9,6 +11,9 @@ defineProps({
     canResetPassword: Boolean,
     status: String,
 });
+
+const botCheckToken = ref("");
+const botCheckPending = ref(false);
 
 const form = useForm({
     email: "",
@@ -20,6 +25,7 @@ const submit = () => {
     form.transform((data) => ({
         ...data,
         remember: form.remember ? "on" : "",
+        "cf-turnstile-response": botCheckToken.value,
     })).post(route("login"), {
         onFinish: () => form.reset("password"),
     });
@@ -41,6 +47,9 @@ const submit = () => {
                     Vendors, tenants and owners: use your email and password below.
                 </p>
             </div>
+            <div v-if="status" class="mb-4 text-xs font-medium text-green-600">
+                {{ status }}
+            </div>
             <form @submit.prevent="submit">
                 <div class="grid gap-6">
                     <div class="grid gap-2">
@@ -60,12 +69,12 @@ const submit = () => {
                         <div class="grid gap-2">
                             <div class="flex items-center">
                                 <Label html-for="password">Password</Label>
-                                <!-- <Link
+                                <Link
                                     class="ml-auto text-sm underline-offset-4 hover:underline"
                                     :href="route('password.request')"
                                 >
                                     Forgot your password?
-                                </Link> -->
+                                </Link>
                             </div>
                             <Input
                                 id="password"
@@ -86,9 +95,15 @@ const submit = () => {
                                 Remember me
                             </label>
                         </div>
+                        <BotCheck
+                            v-model:token="botCheckToken"
+                            v-model:pending="botCheckPending"
+                            :processing="form.processing"
+                            :error="form.errors.bot_check"
+                        />
                         <Button
                             type="submit"
-                            :disabled="form.processing"
+                            :disabled="form.processing || botCheckPending"
                             class="w-full"
                         >
                             <Loader2

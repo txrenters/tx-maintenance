@@ -21,7 +21,7 @@ class ClosedBoardVisibilityTest extends TestCase
      */
     private function returnedWorkOrderNumbers(array $query): array
     {
-        $user = User::factory()->create();
+        $user = User::factory()->staff()->create();
 
         $response = $this->actingAs($user)->get(route('work_orders.index', $query), [
             'X-Inertia' => 'true',

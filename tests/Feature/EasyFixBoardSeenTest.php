@@ -155,7 +155,7 @@ class EasyFixBoardSeenTest extends TestCase
         $workOrder = $this->easyFixWorkOrder(6004);
 
         $this->actingAs($vendor)->post(route('work_orders.easy_fix.seen'))->assertForbidden();
-        $this->actingAs($vendor)->postJson(route('work_orders.easy_fix.dismiss', $workOrder))->assertForbidden();
+        $this->actingAs($vendor)->postJson(route('work_orders.easy_fix.dismiss', $workOrder))->assertNotFound();
         $this->actingAs($vendor)->getJson(route('work_orders.easy_fix.activity'))->assertForbidden();
 
         $this->assertDatabaseCount('easy_fix_board_reads', 0);

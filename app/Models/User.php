@@ -10,6 +10,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
 use Laravel\Fortify\TwoFactorAuthenticatable;
 use Laravel\Jetstream\HasProfilePhoto;
@@ -85,6 +86,28 @@ class User extends Authenticatable
     public function isStaff(): bool
     {
         return $this->hasAnyRole(self::STAFF_ROLES);
+    }
+
+    /**
+     * Whether there is anything this login may see at all: staff, or a vendor,
+     * owner or tenant joined to their own record. The scopes show anyone else
+     * nothing, rather than everything.
+     */
+    public function hasRecordsToSee(): bool
+    {
+        return $this->isStaff()
+            || ($this->hasRole('vendor') && $this->vendor)
+            || ($this->hasRole('owner') && $this->owner)
+            || ($this->hasRole('tenant') && $this->tenant);
+    }
+
+    /**
+     * A password nobody knows, for accounts made on someone's behalf. They
+     * choose their own through "Forgot password".
+     */
+    public static function unknownPassword(): string
+    {
+        return Hash::make(Str::random(64));
     }
 
     /**
