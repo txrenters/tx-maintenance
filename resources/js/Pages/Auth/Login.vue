@@ -4,6 +4,7 @@ import AuthLayout from "@/Layouts/AuthLayout.vue";
 import { Loader2 } from "lucide-vue-next";
 import { ref } from "vue";
 import BotCheck from "@/Components/Auth/BotCheck.vue";
+import ChangePasswordDialog from "@/Components/Auth/ChangePasswordDialog.vue";
 
 defineOptions({ layout: AuthLayout });
 
@@ -115,6 +116,7 @@ const submit = () => {
                     </div>
                 </div>
             </form>
+            <ChangePasswordDialog :email="form.email" />
         </CardContent>
     </Card>
 </template>

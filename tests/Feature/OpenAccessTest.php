@@ -240,7 +240,9 @@ class OpenAccessTest extends TestCase
     {
         $user = User::factory()->create(['password' => Hash::make('someone@example.com'), 'email' => 'someone@example.com']);
 
-        $this->post('/login', ['email' => $user->email, 'password' => 'Someone@Example.com'])->assertSessionHasErrors('email');
+        $this->post('/login', ['email' => $user->email, 'password' => 'Someone@Example.com'])->assertSessionHasErrors('change_password');
+        // The same answer for an email with no account.
+        $this->post('/login', ['email' => 'nobody@example.com', 'password' => 'nobody@example.com'])->assertSessionHasErrors('change_password');
 
         $this->assertGuest();
     }

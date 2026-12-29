@@ -93,12 +93,13 @@ class FortifyServiceProvider extends ServiceProvider
             }
 
             // Refused whether or not it is right, and before any account is looked up,
-            // so the answer never says if one exists.
+            // so the answer never says if one exists. The login page opens a
+            // popup for this error, which emails a link to choose a new one.
             if (Str::lower(trim($password)) === $email) {
                 $guesses->recordFailure($email);
 
                 throw ValidationException::withMessages([
-                    Fortify::username() => 'Your email address can no longer be your password. Use "Forgot your password?" to choose a new one.',
+                    'change_password' => 'Your email address can no longer be your password. For your security, you need to update it before you can sign in.',
                 ]);
             }
 
