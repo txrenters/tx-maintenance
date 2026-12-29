@@ -227,7 +227,10 @@ class NotificationController extends Controller
 
         abort_unless(
             $activity->subject_type === (new Conversation)->getMorphClass()
-                && Conversation::query()->whereKey($activity->subject_id)->exists(),
+                && Conversation::query()
+                    ->whereKey($activity->subject_id)
+                    ->when($user->hasRole('vendor'), fn ($query) => $query->where('conversation_type', 'vendor'))
+                    ->exists(),
             404,
         );
     }

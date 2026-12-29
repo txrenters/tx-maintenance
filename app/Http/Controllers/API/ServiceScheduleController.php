@@ -103,7 +103,9 @@ class ServiceScheduleController extends Controller
             return $visit;
         }
 
+        // From the address too: input() reads both.
         $request->offsetUnset('notify_tenant');
+        $request->query->remove('notify_tenant');
 
         return Arr::except($visit, ['technician_ids', 'notify_tenant']);
     }

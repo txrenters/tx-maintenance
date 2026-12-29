@@ -197,7 +197,7 @@ class OpenAccessTest extends TestCase
         $this->assertDatabaseCount('service_schedules', 0);
 
         $technician = Technician::factory()->create();
-        $this->postJson('/api/service_schedule/submit', $visit + ['vendor_id' => $user->vendor->id, 'technician_ids' => [$technician->id], 'notify_tenant' => true])->assertRedirect();
+        $this->postJson('/api/service_schedule/submit?notify_tenant=1', $visit + ['vendor_id' => $user->vendor->id, 'technician_ids' => [$technician->id], 'notify_tenant' => true])->assertRedirect();
         $this->assertDatabaseCount('service_schedules', 1);
         $this->assertDatabaseCount('service_schedule_technicians', 0);
         Queue::assertPushed(SendTenantAppointmentNotificationJob::class, fn ($job) => ! (new \ReflectionProperty($job, 'sentByStaff'))->getValue($job));
