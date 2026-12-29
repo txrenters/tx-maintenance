@@ -192,6 +192,8 @@ class ConversationController extends Controller
             }
 
         } elseif (! empty($data['jobber_id'])) {
+            abort_unless((bool) $request->user()?->isStaff(), 403);
+
             $query = JobberTextMessage::where('jobber_id', $data['jobber_id']);
 
             if (! empty($data['sender_number']) && ! empty($data['receiver_number'])) {

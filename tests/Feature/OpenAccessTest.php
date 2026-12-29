@@ -2,8 +2,10 @@
 
 namespace Tests\Feature;
 
+use App\Models\Conversation;
 use App\Models\Invoice;
 use App\Models\ServiceSchedule;
+use App\Models\Tenants;
 use App\Models\User;
 use App\Models\Vendor;
 use App\Models\WorkOrder;
@@ -14,6 +16,7 @@ use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Password;
+use Illuminate\Support\Facades\Queue;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Spatie\Permission\Models\Role;
 use Tests\TestCase;
@@ -167,6 +170,51 @@ class OpenAccessTest extends TestCase
 
         $this->actingAs($this->vendorOn($this->workOrder))->getJson($path)->assertOk();
         $this->actingAs($this->vendorOn(null))->getJson($path)->assertNotFound();
+    }
+
+    public function test_a_vendor_does_not_do_office_work_on_their_own_work_order(): void
+    {
+        $this->actingAs($this->vendorOn($this->workOrder));
+
+        $this->postJson("/api/work_orders/{$this->workOrder->id}/service_status/change")->assertForbidden();
+        $this->postJson("/api/work_orders/{$this->workOrder->id}/generate_tasks")->assertForbidden();
+        $this->postJson('/notification/messages', ['data' => ['jobber_id' => 1]])->assertForbidden();
+    }
+
+    public function test_a_vendor_schedules_only_themselves_and_only_the_work_orders_tenant(): void
+    {
+        $user = $this->vendorOn($this->workOrder);
+        $other = $this->vendorOn($this->workOrder);
+        $stranger = Tenants::factory()->create();
+        $visit = ['title' => 'Visit', 'date' => now()->addDay()->toDateString(), 'work_order_id' => $this->workOrder->id];
+        Queue::fake();
+
+        $this->actingAs($user);
+        $this->postJson('/api/service_schedule/submit', $visit + ['vendor_id' => $other->vendor->id])->assertForbidden();
+        $this->postJson('/api/service_schedule/submit', $visit + ['vendor_id' => $user->vendor->id, 'tenant_id' => $stranger->id])->assertForbidden();
+        $this->assertDatabaseCount('service_schedules', 0);
+
+        $this->postJson('/api/service_schedule/submit', $visit + ['vendor_id' => $user->vendor->id])->assertRedirect();
+        $this->assertDatabaseCount('service_schedules', 1);
+    }
+
+    public function test_a_notification_is_marked_only_by_someone_who_can_read_its_message(): void
+    {
+        $message = Conversation::query()->create([
+            'message' => 'On my way',
+            'conversation_type' => 'vendor',
+            'sender_number' => '+15555550100',
+            'receiver_number' => '+15555550101',
+            'work_order_id' => $this->workOrder->id,
+        ]);
+        $activity = activity()->performedOn($message)->log('Message received');
+        $path = "/api/notifications/{$activity->id}/mark-as-read";
+
+        $this->actingAs($this->vendorOn(null))->putJson($path)->assertNotFound();
+        $this->assertNull($activity->fresh()->properties['read'] ?? null);
+
+        $this->actingAs($this->userWithRole('woc'))->putJson($path)->assertOk();
+        $this->assertTrue($activity->fresh()->properties['read']);
     }
 
     public function test_an_unlinked_account_sees_no_work_orders(): void

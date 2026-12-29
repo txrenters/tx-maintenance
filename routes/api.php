@@ -84,22 +84,26 @@ Route::prefix('v1')->group(function () {
  * sake, and carry the session so that they know who is asking.
  */
 Route::middleware(['web', 'auth:sanctum', config('jetstream.auth_session'), 'access'])->group(function () {
-    Route::post('/work_orders/{task}/task/change', [TaskController::class, 'update'])->name('api.work_order.task.change');
-    Route::post('/work_orders/{workOrder}/service_status/change', [TaskController::class, 'service_status_change'])->name('api.work_order.service_status_change');
-    Route::post('/work_orders/{workOrder}/generate_tasks', [TaskController::class, 'generate_tasks'])->name('api.work_order.generate_tasks');
-    Route::post('/work_orders/tasks/{task}/undo', [TaskController::class, 'undo'])->name('api.task.undo');
-    Route::post('/work_orders/{workOrder}/tasks/bulk-complete', [TaskController::class, 'bulkComplete'])->name('api.work_order.tasks.bulk_complete');
-
     Route::get('/service_schedule/{workOrder}/vendor', [ServiceScheduleController::class, 'get_schedules'])->name('work_order.service_schedules');
-    Route::post('/service_schedule/submit', [ServiceScheduleController::class, 'store'])->name('work_order.service_schedule.create');
-    Route::put('/service_schedule/{serviceSchedule}', [ServiceScheduleController::class, 'update'])->name('work_order.service_schedule.update');
-    Route::post('/service_schedule/{serviceSchedule}/complete', [ServiceScheduleController::class, 'update_status'])->name('service_schedule.status.completed');
-    Route::delete('/service_schedule/{serviceSchedule}', [ServiceScheduleController::class, 'destroy'])->name('service_schedule.destroy');
+
+    Route::middleware('access:vendor')->group(function () {
+        Route::post('/work_orders/{task}/task/change', [TaskController::class, 'update'])->name('api.work_order.task.change');
+        Route::post('/work_orders/tasks/{task}/undo', [TaskController::class, 'undo'])->name('api.task.undo');
+        Route::post('/work_orders/{workOrder}/tasks/bulk-complete', [TaskController::class, 'bulkComplete'])->name('api.work_order.tasks.bulk_complete');
+
+        Route::post('/service_schedule/submit', [ServiceScheduleController::class, 'store'])->name('work_order.service_schedule.create');
+        Route::put('/service_schedule/{serviceSchedule}', [ServiceScheduleController::class, 'update'])->name('work_order.service_schedule.update');
+        Route::post('/service_schedule/{serviceSchedule}/complete', [ServiceScheduleController::class, 'update_status'])->name('service_schedule.status.completed');
+        Route::delete('/service_schedule/{serviceSchedule}', [ServiceScheduleController::class, 'destroy'])->name('service_schedule.destroy');
+    });
 
     Route::put('/notifications/{activity}/mark-as-read', [NotificationController::class, 'markAsRead']);
     Route::put('/notifications/{activity}/mark-as-unread', [NotificationController::class, 'markAsUnread']);
 
     Route::middleware('access:staff')->group(function () {
+        Route::post('/work_orders/{workOrder}/service_status/change', [TaskController::class, 'service_status_change'])->name('api.work_order.service_status_change');
+        Route::post('/work_orders/{workOrder}/generate_tasks', [TaskController::class, 'generate_tasks'])->name('api.work_order.generate_tasks');
+
         Route::delete('/work_orders/convesation/{conversation}', [ConversationController::class, 'delete'])->name('workorder.message.delete');
 
         Route::post('/conversations/{conversation}/resend', [ResendTwilioMessageController::class, 'conversation'])

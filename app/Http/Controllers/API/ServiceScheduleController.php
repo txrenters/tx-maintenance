@@ -41,6 +41,8 @@ class ServiceScheduleController extends Controller
             'notify_tenant' => 'nullable|boolean',
         ]);
 
+        $this->refuseSomeoneElsesVisit($request, $validatedData, WorkOrder::findOrFail($validatedData['work_order_id']));
+
         try {
             $serviceSchedule = ServiceSchedule::create([
                 'title' => $validatedData['title'],
@@ -87,6 +89,29 @@ class ServiceScheduleController extends Controller
     }
 
     /**
+     * A vendor sets only their own visits, for the work order's own tenant.
+     *
+     * @param  array<string, mixed>  $visit
+     */
+    private function refuseSomeoneElsesVisit(Request $request, array $visit, ?WorkOrder $workOrder): void
+    {
+        $user = $request->user();
+
+        // The vendor portal calls this without a login; its link decides the vendor.
+        if ($user === null || $user->isStaff()) {
+            return;
+        }
+
+        abort_unless((int) $visit['vendor_id'] === $user->vendor?->id, 403);
+        abort_unless(
+            empty($visit['tenant_id'])
+                || (int) $visit['tenant_id'] === (int) $workOrder?->tenant_id
+                || $workOrder?->tenants()->whereKey($visit['tenant_id'])->exists(),
+            403,
+        );
+    }
+
+    /**
      * Update an existing service schedule.
      */
     public function update(Request $request, ServiceSchedule $serviceSchedule)
@@ -102,6 +127,8 @@ class ServiceScheduleController extends Controller
             'technician_ids.*' => 'integer|distinct|exists:technicians,id',
             'notify_tenant' => 'nullable|boolean',
         ]);
+
+        $this->refuseSomeoneElsesVisit($request, $validatedData, $serviceSchedule->work_order);
 
         try {
             $originalDate = $serviceSchedule->scheduled_date;

@@ -204,8 +204,29 @@ class NotificationController extends Controller
         ];
     }
 
+    /**
+     * Staff may mark any bell notification; anyone else only one about a
+     * message they can read. Records kept in named logs are nobody's to mark.
+     */
+    private function ensureTheirs(Activity $activity): void
+    {
+        abort_unless(in_array($activity->log_name, [null, config('activitylog.default_log_name')], true), 404);
+
+        if (auth()->user()?->isStaff()) {
+            return;
+        }
+
+        abort_unless(
+            $activity->subject_type === (new Conversation)->getMorphClass()
+                && Conversation::query()->whereKey($activity->subject_id)->exists(),
+            404,
+        );
+    }
+
     public function markAsRead(Activity $activity)
     {
+        $this->ensureTheirs($activity);
+
         $props = $activity->properties ?? [];
         $props['read'] = true;
 
@@ -218,6 +239,8 @@ class NotificationController extends Controller
 
     public function markAsUnread(Activity $activity)
     {
+        $this->ensureTheirs($activity);
+
         $props = $activity->properties ?? [];
         $props['read'] = false;
 

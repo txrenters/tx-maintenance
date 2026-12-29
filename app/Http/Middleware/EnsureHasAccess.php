@@ -12,7 +12,8 @@ use Symfony\Component\HttpFoundation\Response;
 /**
  * The floor under every signed-in page: an account with no role opens nothing,
  * and a vendor, tenant or owner only opens records of work orders they can see.
- * Controllers may still ask for more. "access:staff" lets in staff only.
+ * Controllers may still ask for more. "access:staff" lets in staff only,
+ * and "access:vendor" staff and vendors.
  */
 class EnsureHasAccess
 {
@@ -29,7 +30,7 @@ class EnsureHasAccess
             return $next($request);
         }
 
-        abort_if($only === 'staff', 403);
+        abort_if($only === 'staff' || ($only === 'vendor' && ! $user->hasRole('vendor')), 403);
 
         $workOrderIds = $this->workOrderIds($request, $user->vendor?->id);
 
