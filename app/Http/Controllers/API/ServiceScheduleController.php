@@ -12,6 +12,7 @@ use App\Services\TaskAutoCompleteService;
 use App\Services\TaskService;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Log;
 
 class ServiceScheduleController extends Controller
@@ -42,6 +43,7 @@ class ServiceScheduleController extends Controller
         ]);
 
         $this->refuseSomeoneElsesVisit($request, $validatedData, WorkOrder::findOrFail($validatedData['work_order_id']));
+        $validatedData = $this->withoutStaffChoices($request, $validatedData);
 
         try {
             $serviceSchedule = ServiceSchedule::create([
@@ -89,6 +91,24 @@ class ServiceScheduleController extends Controller
     }
 
     /**
+     * Picking technicians, and texting a tenant whose automation is off, are
+     * the staff dialog's to decide; from any other login they are ignored.
+     *
+     * @param  array<string, mixed>  $visit
+     * @return array<string, mixed>
+     */
+    private function withoutStaffChoices(Request $request, array $visit): array
+    {
+        if ($request->user()?->isStaff()) {
+            return $visit;
+        }
+
+        $request->offsetUnset('notify_tenant');
+
+        return Arr::except($visit, ['technician_ids', 'notify_tenant']);
+    }
+
+    /**
      * A vendor sets only their own visits, for the work order's own tenant.
      *
      * @param  array<string, mixed>  $visit
@@ -129,6 +149,7 @@ class ServiceScheduleController extends Controller
         ]);
 
         $this->refuseSomeoneElsesVisit($request, $validatedData, $serviceSchedule->work_order);
+        $validatedData = $this->withoutStaffChoices($request, $validatedData);
 
         try {
             $originalDate = $serviceSchedule->scheduled_date;

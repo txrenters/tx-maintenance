@@ -2,9 +2,11 @@
 
 namespace Tests\Feature;
 
+use App\Jobs\SendTenantAppointmentNotificationJob;
 use App\Models\Conversation;
 use App\Models\Invoice;
 use App\Models\ServiceSchedule;
+use App\Models\Technician;
 use App\Models\Tenants;
 use App\Models\User;
 use App\Models\Vendor;
@@ -194,8 +196,11 @@ class OpenAccessTest extends TestCase
         $this->postJson('/api/service_schedule/submit', $visit + ['vendor_id' => $user->vendor->id, 'tenant_id' => $stranger->id])->assertForbidden();
         $this->assertDatabaseCount('service_schedules', 0);
 
-        $this->postJson('/api/service_schedule/submit', $visit + ['vendor_id' => $user->vendor->id])->assertRedirect();
+        $technician = Technician::factory()->create();
+        $this->postJson('/api/service_schedule/submit', $visit + ['vendor_id' => $user->vendor->id, 'technician_ids' => [$technician->id], 'notify_tenant' => true])->assertRedirect();
         $this->assertDatabaseCount('service_schedules', 1);
+        $this->assertDatabaseCount('service_schedule_technicians', 0);
+        Queue::assertPushed(SendTenantAppointmentNotificationJob::class, fn ($job) => ! (new \ReflectionProperty($job, 'sentByStaff'))->getValue($job));
     }
 
     public function test_a_notification_is_marked_only_by_someone_who_can_read_its_message(): void

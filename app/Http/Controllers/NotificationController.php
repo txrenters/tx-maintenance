@@ -205,16 +205,25 @@ class NotificationController extends Controller
     }
 
     /**
-     * Staff may mark any bell notification; anyone else only one about a
-     * message they can read. Records kept in named logs are nobody's to mark.
+     * Staff may mark any bell notification; anyone else only one that their
+     * own bell shows. Records kept in named logs are nobody's to mark.
      */
     private function ensureTheirs(Activity $activity): void
     {
         abort_unless(in_array($activity->log_name, [null, config('activitylog.default_log_name')], true), 404);
 
-        if (auth()->user()?->isStaff()) {
+        $user = auth()->user();
+
+        if ($user?->isStaff()) {
             return;
         }
+
+        // An owner's or tenant's bell only holds messages sent to their number.
+        abort_unless(
+            $user?->hasRole('vendor')
+                || (filled($user?->phone) && ($activity->properties['receiverNumber'] ?? null) === $user->phone),
+            404,
+        );
 
         abort_unless(
             $activity->subject_type === (new Conversation)->getMorphClass()
