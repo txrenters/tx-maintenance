@@ -37,6 +37,12 @@ class PortalLinkController extends Controller
             return response()->json(['error' => 'Unknown audience.'], 422);
         }
 
+        if ($workOrder->isClosedOrCanceled()) {
+            return response()->json([
+                'error' => 'This work order is closed, so its links are turned off.',
+            ], 422);
+        }
+
         return response()->json([
             'links' => $audience === 'tenant'
                 ? $this->tenantLinks($workOrder, $tenantLinks)

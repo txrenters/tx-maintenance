@@ -417,7 +417,7 @@ Route::middleware(['vendor.account', 'throttle:60,1'])->get('/vendor/{vendorToke
     ->name('vendor.portal.dashboard');
 
 // Public, no-login vendor portal. Access is gated entirely by the magic-link token.
-Route::middleware(['vendor.portal', 'throttle:60,1'])->prefix('vendor-portal/{token}')->group(function () {
+Route::middleware(['vendor.portal', 'portal.open:vendor', 'throttle:60,1'])->prefix('vendor-portal/{token}')->group(function () {
     Route::get('/', [VendorPortalController::class, 'show'])->name('vendor.portal.show');
     Route::post('/estimate', [VendorPortalController::class, 'updateEstimate'])->name('vendor.portal.estimate');
     Route::post('/attachments', [VendorPortalController::class, 'uploadAttachments'])->name('vendor.portal.attachments');
@@ -439,7 +439,7 @@ Route::middleware(['jobber.portal', 'throttle:60,1'])->prefix('jobber-portal/{to
 // Public, no-login tenant portal: the tenant<->WOC message thread, the
 // appointment, and photos for one work order. Access is gated entirely by the
 // magic-link token, like the owner and vendor portals.
-Route::middleware(['tenant.portal', 'throttle:60,1'])->prefix('tenant-portal/{token}')->group(function () {
+Route::middleware(['tenant.portal', 'portal.open:tenant', 'throttle:60,1'])->prefix('tenant-portal/{token}')->group(function () {
     Route::get('/', [TenantPortalController::class, 'show'])->name('tenant.portal.show');
     Route::post('/message', [TenantPortalController::class, 'sendMessage'])->name('tenant.portal.message');
     Route::post('/attachments', [TenantPortalController::class, 'uploadAttachments'])->name('tenant.portal.attachments');
@@ -456,7 +456,7 @@ Route::middleware(['tenant.portal', 'throttle:60,1'])->prefix('tenant-portal/{to
 // Public, no-login owner portal: the owner<->WOC message thread and photos for
 // one work order. Access is gated entirely by the magic-link token, like the
 // tenant and vendor portals.
-Route::middleware(['owner.portal', 'throttle:60,1'])->prefix('owner-portal/{token}')->group(function () {
+Route::middleware(['owner.portal', 'portal.open:owner', 'throttle:60,1'])->prefix('owner-portal/{token}')->group(function () {
     Route::get('/', [OwnerPortalController::class, 'show'])->name('owner.portal.show');
     Route::post('/message', [OwnerPortalController::class, 'sendMessage'])->name('owner.portal.message');
     Route::post('/attachments', [OwnerPortalController::class, 'uploadAttachments'])->name('owner.portal.attachments');

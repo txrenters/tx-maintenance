@@ -1085,6 +1085,11 @@ class WorkOrder extends Model
         return $this->hasMany(WorkOrderNotes::class, 'work_order_id');
     }
 
+    public function isClosedOrCanceled(): bool
+    {
+        return in_array($this->status, self::CLOSED_STATUSES, true);
+    }
+
     public function tenantUploadTokens(): HasMany
     {
         return $this->hasMany(TenantUploadToken::class);

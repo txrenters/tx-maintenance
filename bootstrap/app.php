@@ -3,6 +3,7 @@
 use App\Http\Middleware\CompressResponse;
 use App\Http\Middleware\EnsureHasAccess;
 use App\Http\Middleware\EnsurePortalToken;
+use App\Http\Middleware\EnsurePortalWorkOrderIsOpen;
 use App\Http\Middleware\HandleInertiaRequests;
 use App\Http\Middleware\ResolveJobberPortalToken;
 use App\Http\Middleware\ResolveOwnerPortalToken;
@@ -65,6 +66,7 @@ return Application::configure(basePath: dirname(__DIR__))
             'vendor.account' => ResolveVendorAccountToken::class,
             'tenant.portal' => ResolveTenantPortalToken::class,
             'owner.portal' => ResolveOwnerPortalToken::class,
+            'portal.open' => EnsurePortalWorkOrderIsOpen::class,
             'portal.token' => EnsurePortalToken::class,
         ]);
     })

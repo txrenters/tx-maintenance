@@ -121,9 +121,10 @@ class OwnerPortalApprovalTest extends TestCase
         $token = $this->makeToken($workOrder, $owner);
 
         $this->get('/owner-portal/'.$token->token)
-            ->assertOk()
+            ->assertStatus(410)
             ->assertInertia(fn (Assert $page) => $page
-                ->where('approval.requested', false)
+                ->component('PortalClosed')
+                ->missing('approval')
             );
     }
 

@@ -70,6 +70,22 @@ class PortalLinkCopyButtonTest extends TestCase
      * The link a tenant already holds must keep working: asking again hands
      * out the same token, never a second one.
      */
+    public function test_a_closed_work_order_has_no_links_to_copy(): void
+    {
+        $workOrder = WorkOrder::factory()->create(['status' => 'Closed']);
+        $workOrder->owners()->attach($this->owner('Olivia', 100)->id);
+
+        foreach (['tenant', 'owner'] as $audience) {
+            $this->actingAs($this->staff())
+                ->postJson("/work_orders/{$workOrder->id}/portal-links/{$audience}")
+                ->assertStatus(422)
+                ->assertJsonPath('error', 'This work order is closed, so its links are turned off.');
+        }
+
+        $this->assertDatabaseCount('tenant_upload_tokens', 0);
+        $this->assertDatabaseCount('owner_portal_tokens', 0);
+    }
+
     public function test_asking_twice_returns_the_same_tenant_link(): void
     {
         $workOrder = WorkOrder::factory()->create();

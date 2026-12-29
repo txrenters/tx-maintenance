@@ -103,6 +103,11 @@ class VendorPortalLinkService
      */
     public function linksFor(WorkOrder $workOrder): Collection
     {
+        // Closed work orders have no working links to hand out.
+        if ($workOrder->isClosedOrCanceled()) {
+            return collect();
+        }
+
         return $workOrder->vendors->map(function (Vendor $vendor) use ($workOrder) {
             $token = $this->ensureLoadedAssignmentToken($workOrder, $vendor);
 
