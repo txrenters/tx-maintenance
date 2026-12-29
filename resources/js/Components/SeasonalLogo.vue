@@ -1,48 +1,63 @@
 <script setup>
 /**
- * The app logo, for the sidebar and the sign-in pages. In December it wears
- * a Santa hat, snow on the letters and a few snowflakes, drawn over the image
- * so the logo file itself (also used in emails and on the public pages) stays
- * as it is. The drawing shares the image's 487x128 box, so it scales with the
- * logo at any size.
+ * The app logo, for the sidebar and the sign-in pages. Until the middle of
+ * January 2027 it is dressed for the New Year: a party hat on the first
+ * letter, "2027" beside the name, a firework and confetti. It is drawn over
+ * the image so the logo file itself (also used in emails and on the public
+ * pages) stays as it is. The drawing shares the image's 487x128 box, so it
+ * scales with the logo at any size.
  *
- * Snow is white on the dark theme and icy blue on the light one, where white
- * would vanish against the background.
+ * Every colour is a mid tone, so it reads on both the light and dark themes.
  */
 defineProps({
     src: { type: String, required: true },
 });
 
-const DECEMBER = 11;
-const isFestive = new Date().getMonth() === DECEMBER;
+// Shown through 15 January 2027, then the plain logo returns by itself.
+const NEW_YEAR_ENDS = new Date(2027, 0, 16);
+const isFestive = new Date() < NEW_YEAR_ENDS;
 
-// One cap per flat letter top of "MAINTENANCE", measured from the image.
-const snowCaps = [
-    "M35 58 C35 53 38 52.5 43.5 52.5 C49 52.5 52 53 52 58 q-4.25 4.5 -8.5 0 q-4.25 2.5 -8.5 0 Z",
-    "M73 58 C73 53 76 52.5 81.5 52.5 C87 52.5 90 53 90 58 q-4.25 4.5 -8.5 0 q-4.25 2.5 -8.5 0 Z",
-    "M109 58 C109 53 112 52.5 116 52.5 C120 52.5 123 53 123 58 q-3.5 4.5 -7 0 q-3.5 2.5 -7 0 Z",
-    "M130 58 C130 53 133 52.5 139 52.5 C145 52.5 148 53 148 58 q-4.5 4.5 -9 0 q-4.5 2.5 -9 0 Z",
-    "M161 58 C161 53 164 52.5 168 52.5 C172 52.5 175 53 175 58 q-3.5 4.5 -7 0 q-3.5 2.5 -7 0 Z",
-    "M179 58 C179 53 182 52.5 197.5 52.5 C213 52.5 216 53 216 58 q-4.625 4.5 -9.25 0 q-4.625 2.5 -9.25 0 q-4.625 4.5 -9.25 0 q-4.625 2.5 -9.25 0 Z",
-    "M219 58 C219 53 222 52.5 234.5 52.5 C247 52.5 250 53 250 58 q-5.165 4.5 -10.33 0 q-5.165 2.5 -10.33 0 q-5.165 4.5 -10.33 0 Z",
-    "M256 58 C256 53 259 52.5 265 52.5 C271 52.5 274 53 274 58 q-4.5 4.5 -9 0 q-4.5 2.5 -9 0 Z",
-    "M287 58 C287 53 290 52.5 294 52.5 C298 52.5 301 53 301 58 q-3.5 4.5 -7 0 q-3.5 2.5 -7 0 Z",
-    "M320 58 C320 53 323 52.5 329 52.5 C335 52.5 338 53 338 58 q-4.5 4.5 -9 0 q-4.5 2.5 -9 0 Z",
-    "M357 58 C357 53 360 52.5 365.5 52.5 C371 52.5 374 53 374 58 q-4.25 4.5 -8.5 0 q-4.25 2.5 -8.5 0 Z",
-    "M387 58 C387 53 390 52.5 394 52.5 C398 52.5 401 53 401 58 q-3.5 4.5 -7 0 q-3.5 2.5 -7 0 Z",
-    "M415 58 C415 53 418 52.5 433 52.5 C448 52.5 451 53 451 58 q-4.5 4.5 -9 0 q-4.5 2.5 -9 0 q-4.5 4.5 -9 0 q-4.5 2.5 -9 0 Z",
-    "M455 58 C455 53 458 52.5 470.5 52.5 C483 52.5 486 53 486 58 q-5.165 4.5 -10.33 0 q-5.165 2.5 -10.33 0 q-5.165 4.5 -10.33 0 Z",
+const GOLD = "#f59e0b";
+const RED = "#ef4444";
+const SKY = "#38bdf8";
+const GREEN = "#10b981";
+const VIOLET = "#8b5cf6";
+const PINK = "#ec4899";
+
+// Rays of the firework, as angles around its centre.
+const fireworkRays = [0, 45, 90, 135, 180, 225, 270, 315].map((angle, index) => ({
+    angle,
+    color: index % 2 === 0 ? GOLD : RED,
+}));
+
+// [x, y, turn, colour] — paper strips in the clear space around the letters.
+const confettiStrips = [
+    [128, 12, 30, RED], [176, 6, -20, SKY], [236, 8, 55, GREEN],
+    [292, 5, -40, VIOLET], [346, 10, 20, PINK], [384, 30, -30, SKY],
+    [482, 44, 35, GREEN], [6, 14, -25, PINK], [84, 44, 40, SKY],
+    [40, 118, 25, GOLD], [112, 122, -35, RED], [196, 116, 50, VIOLET],
+    [276, 122, -15, SKY], [352, 116, 35, GREEN], [424, 122, -45, PINK],
+    [474, 114, 20, GOLD],
 ];
 
-// [x, y, radius]
-const snowflakes = [
-    [100, 10, 2.2], [118, 30, 1.4], [96, 40, 1.6], [150, 8, 1.5],
-    [215, 6, 1.8], [262, 10, 1.3], [330, 8, 2], [392, 14, 1.6],
-    [420, 34, 2.2], [452, 12, 1.4], [470, 40, 1.8], [440, 48, 1.2],
-    [8, 8, 1.4], [88, 20, 1.2], [300, 4, 1.2], [478, 22, 1.3],
-    [180, 100, 1.3], [60, 118, 1.6], [250, 122, 1.3], [340, 120, 1.8],
-    [430, 124, 1.3], [130, 124, 1.2],
+// [x, y, radius, colour]
+const confettiDots = [
+    [152, 22, 1.8, GOLD], [208, 4, 1.5, PINK], [264, 12, 1.7, RED],
+    [318, 6, 1.5, GOLD], [372, 8, 1.6, GREEN], [116, 36, 1.5, VIOLET],
+    [76, 116, 1.7, SKY], [154, 114, 1.5, GREEN], [236, 124, 1.6, PINK],
+    [314, 114, 1.5, GOLD], [388, 124, 1.7, RED], [452, 116, 1.5, VIOLET],
 ];
+
+// [x, y, size] — four-point sparkles around the year.
+const sparkles = [
+    [392, 14, 6], [480, 16, 5], [476, 4, 3],
+];
+
+const sparklePath = (x, y, size) => {
+    const waist = size * 0.22;
+
+    return `M${x} ${y - size} L${x + waist} ${y - waist} L${x + size} ${y} L${x + waist} ${y + waist} L${x} ${y + size} L${x - waist} ${y + waist} L${x - size} ${y} L${x - waist} ${y - waist} Z`;
+};
 </script>
 
 <template>
@@ -55,37 +70,86 @@ const snowflakes = [
             aria-hidden="true"
             data-testid="festive-logo"
         >
-            <g
-                class="fill-sky-100 stroke-sky-400 dark:fill-white dark:stroke-slate-300"
-                stroke-width="1.4"
-            >
-                <path v-for="cap in snowCaps" :key="cap" :d="cap" />
-            </g>
-            <g class="fill-sky-400 dark:fill-white">
-                <circle
-                    v-for="[x, y, radius] in snowflakes"
-                    :key="`${x}-${y}`"
-                    :cx="x"
-                    :cy="y"
-                    :r="radius"
-                />
-            </g>
-            <g transform="rotate(-14 36 54)">
-                <path
-                    d="M10 50 C 14 22, 38 2, 68 18 C 54 18, 56 36, 60 50 Z"
-                    fill="#dc2626"
-                />
-                <path
-                    d="M40 12 C 52 8, 62 12, 68 18 C 58 17, 56 26, 57 34 C 54 22, 48 15, 40 12 Z"
-                    fill="#b91c1c"
-                />
+            <defs>
+                <clipPath id="new-year-hat-cone">
+                    <path d="M13 54 L36 4 L59 54 Z" />
+                </clipPath>
+            </defs>
+
+            <rect
+                v-for="[x, y, turn, color] in confettiStrips"
+                :key="`strip-${x}-${y}`"
+                :x="x - 3.5"
+                :y="y - 1.3"
+                width="7"
+                height="2.6"
+                rx="0.8"
+                :fill="color"
+                :transform="`rotate(${turn} ${x} ${y})`"
+            />
+            <circle
+                v-for="[x, y, radius, color] in confettiDots"
+                :key="`dot-${x}-${y}`"
+                :cx="x"
+                :cy="y"
+                :r="radius"
+                :fill="color"
+            />
+
+            <g transform="translate(100 22)" stroke-width="2" stroke-linecap="round">
                 <g
-                    class="fill-sky-100 stroke-sky-400 dark:fill-white dark:stroke-slate-300"
-                    stroke-width="1.8"
+                    v-for="ray in fireworkRays"
+                    :key="ray.angle"
+                    :transform="`rotate(${ray.angle})`"
                 >
-                    <rect x="4" y="44" width="62" height="14" rx="7" />
-                    <circle cx="70" cy="19" r="8" />
+                    <line x1="0" y1="-5" x2="0" y2="-11" :stroke="ray.color" />
+                    <circle cx="0" cy="-15" r="1.3" :fill="ray.color" />
                 </g>
+            </g>
+
+            <text
+                x="435"
+                y="42"
+                text-anchor="middle"
+                font-size="31"
+                font-weight="900"
+                font-family="ui-sans-serif, system-ui, 'Segoe UI', Arial, sans-serif"
+                letter-spacing="1"
+                :fill="GOLD"
+                stroke="#b45309"
+                stroke-width="0.9"
+                paint-order="stroke"
+            >
+                2027
+            </text>
+            <path
+                v-for="[x, y, size] in sparkles"
+                :key="`sparkle-${x}-${y}`"
+                :d="sparklePath(x, y, size)"
+                :fill="GOLD"
+            />
+
+            <g transform="rotate(-14 36 54)">
+                <path d="M13 54 L36 4 L59 54 Z" :fill="VIOLET" />
+                <g
+                    clip-path="url(#new-year-hat-cone)"
+                    :stroke="GOLD"
+                    stroke-width="5"
+                >
+                    <line x1="8" y1="50" x2="64" y2="36" />
+                    <line x1="8" y1="34" x2="64" y2="20" />
+                    <line x1="8" y1="18" x2="64" y2="4" />
+                </g>
+                <g :fill="PINK">
+                    <circle
+                        v-for="x in [15, 22, 29, 36, 43, 50, 57]"
+                        :key="`frill-${x}`"
+                        :cx="x"
+                        cy="54"
+                        r="4"
+                    />
+                </g>
+                <circle cx="36" cy="5" r="6" :fill="GOLD" />
             </g>
         </svg>
     </div>
