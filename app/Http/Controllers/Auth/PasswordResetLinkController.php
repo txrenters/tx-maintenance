@@ -18,6 +18,9 @@ use Laravel\Fortify\Http\Requests\SendPasswordResetLinkRequest;
  */
 class PasswordResetLinkController extends FortifyPasswordResetLinkController
 {
+    /** Made up for accounts with no email. Nobody here reads its mail, so a link sent there could reach a stranger. */
+    private const PLACEHOLDER_DOMAIN = '@texasrenter.com';
+
     private const PER_HOUR = 3;
 
     private const PER_DAY = 5;
@@ -33,6 +36,7 @@ class PasswordResetLinkController extends FortifyPasswordResetLinkController
         // new one stops the last one from working.
         if ($user !== null
             && Str::lower(trim((string) $user->email)) === $email
+            && ! Str::endsWith($email, self::PLACEHOLDER_DOMAIN)
             && ! RateLimiter::tooManyAttempts("{$key}:hour", self::PER_HOUR)
             && ! RateLimiter::tooManyAttempts("{$key}:day", self::PER_DAY)
             && $this->broker()->sendResetLink(['email' => $email]) === Password::RESET_LINK_SENT) {

@@ -247,6 +247,19 @@ class OpenAccessTest extends TestCase
         $this->assertGuest();
     }
 
+    public function test_no_reset_link_goes_to_a_made_up_address(): void
+    {
+        Notification::fake();
+        $placeholder = User::factory()->create(['email' => 'someone@texasrenter.com']);
+        $real = User::factory()->create(['email' => 'someone@texasrenters.com']);
+
+        $this->post('/forgot-password', ['email' => 'Someone@TexasRenter.com'])->assertSessionHasNoErrors();
+        $this->post('/forgot-password', ['email' => $real->email])->assertSessionHasNoErrors();
+
+        Notification::assertNotSentTo($placeholder, ResetPassword::class);
+        Notification::assertSentTo($real, ResetPassword::class);
+    }
+
     public function test_a_reset_refuses_the_email_as_the_new_password(): void
     {
         $user = User::factory()->create(['email' => 'someone@example.com']);
